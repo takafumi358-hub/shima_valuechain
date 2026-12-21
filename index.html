@@ -146,6 +146,21 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 8px}
 .rk-main .rk-bar{display:flex;align-items:center;gap:8px}
 .rk-main .rk-bar .prog{flex:1;margin:0}
 .unit .chips.st-menu{margin-top:10px}
+.mm-wrap{overflow-x:auto}
+.mm{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.mm th,.mm td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.mm th{background:var(--soft);font-size:12px;color:var(--muted)}
+.mm th:first-child,.mm td:first-child{text-align:left;position:sticky;left:0;background:#fff}
+.mm th:first-child{background:var(--soft)}
+.mm td.z{color:#c3ccd6}
+.mm td.sum,.mm th.sum{background:#f6f8fb;color:var(--navy)}
+.mm tr.total td{background:#f6f8fb;border-top:2px solid var(--line)}
+.mm .nm{background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);font-weight:700}
+.mm-list{display:none}
+.mm-item{border-bottom:1px solid var(--line);padding:10px 0}
+.mm-item:last-child{border-bottom:0}
+.mm-item .h{display:flex;justify-content:space-between;gap:8px}
+.mm-item .chips{margin-top:6px}
 .rp-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .rp-title h2{margin:0;font-size:17px}
 .rp-title select{height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px}
@@ -238,6 +253,8 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 28px;font-size:13px;color
   .yoy td:first-child{font-size:12px}
   .tabs button{font-size:14px}
   .rp-head{display:none}
+  .mm-wrap{display:none}
+  .mm-list{display:block}
   .rk-main .rk-row{grid-template-columns:2.4em 1fr 5.5em}
   .rk-main .rk-bar{grid-column:2/-1;grid-row:2}
   .rp-row{grid-template-columns:repeat(3,1fr);padding:12px}
@@ -827,6 +844,28 @@ function detailMenu() {
   return menuCard(storeMenu(ym, key), hasPrev ? storeMenu(py, key) : null);
 }
 
+// 店舗ページ用：メンバーごとの成約メニュー一覧
+function memberMenuCard(members) {
+  const tot = {};
+  members.forEach(p => Object.keys(p.menu || {}).forEach(n => { tot[n] = (tot[n] || 0) + (Number(p.menu[n]) || 0); }));
+  const known = state.data.menus || [];
+  const cols = [...new Set([...known, ...Object.keys(tot)])].filter(n => tot[n] > 0).sort((a, b) => tot[b] - tot[a]);
+  const sum = p => cols.reduce((s, n) => s + (Number((p.menu || {})[n]) || 0), 0);
+  const rows = members.slice().sort((a, b) => sum(b) - sum(a));
+  const grand = cols.reduce((s, n) => s + tot[n], 0);
+  const head = '<section class="card" style="margin-top:16px"><h2>メンバー別の成約メニュー</h2>';
+  if (!cols.length) return head + '<p class="note">この月の成約はまだありません。</p></section>';
+  const cellv = v => v ? `<td>${v}</td>` : '<td class="z">0</td>';
+  const table = `<div class="mm-wrap"><table class="mm"><thead><tr><th>担当者</th>${cols.map(n => `<th>${esc(n)}</th>`).join('')}<th class="sum">合計</th></tr></thead><tbody>
+    ${rows.map(p => `<tr><td>${link('person', p.name)}</td>${cols.map(n => cellv(Number((p.menu || {})[n]) || 0)).join('')}<td class="sum">${sum(p)}</td></tr>`).join('')}
+    <tr class="total"><td>店舗合計</td>${cols.map(n => `<td>${tot[n]}</td>`).join('')}<td class="sum">${grand}</td></tr>
+  </tbody></table></div>`;
+  const list = `<div class="mm-list">${rows.map(p => `<div class="mm-item"><div class="h">${link('person', p.name)}<span>計 ${sum(p)}件</span></div>
+      ${menuChips(p.menu) || '<p class="note" style="margin:4px 0 0">成約なし</p>'}</div>`).join('')}
+    <div class="mm-item"><div class="h"><b>店舗合計</b><span>計 ${grand}件</span></div>${menuChips(tot)}</div></div>`;
+  return head + '<p class="note" style="margin:-6px 0 10px">担当者を押すと個人の成績が開きます。</p>' + table + list + '</section>';
+}
+
 function renderDetail() {
   const d = detailData(), back = '<button type="button" class="dt-back" data-back>‹ 一覧に戻る</button>';
   if (!d) return `${back}<div class="msg"><b>${ymLabel(state.month)}の${esc(state.detail.key)}のデータはありません</b>月を切り替えてください。</div>`;
@@ -848,6 +887,7 @@ function renderDetail() {
     <section class="card"><h2>KPIとの乖離</h2>${gapList(m, t)}</section>
   </div>
   ${detailMenu()}
+  ${d.members ? memberMenuCard(d.members) : ''}
   <section class="card fb-card" style="margin-top:16px"><h2>フィードバック</h2>
     ${d.comment ? `<p>${esc(d.comment)}</p>` : '<p class="note">この月のフィードバックはまだありません。</p>'}</section>
   ${d.members ? `<section class="card"><h2>メンバー</h2>${d.members.map(p => {
