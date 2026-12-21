@@ -123,6 +123,29 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 8px}
 
 /* 成績表 */
 .rp{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.rk-intro{margin:0 0 10px}
+.rk-main{margin-bottom:12px}
+.rk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.rk-box{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rk-box h3{margin:0;padding:9px 14px;font-size:15px;background:var(--soft);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+.rk-box h3 small{font-size:12px;color:var(--muted)}
+.rk-main.rk-box h3{background:var(--navy);color:#fff;font-size:16px}
+.rk-main.rk-box h3 small{color:#dbe4ee}
+.rk-row{display:grid;grid-template-columns:2.4em 1fr auto;gap:8px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.rk-row:last-child{border-bottom:0}
+.rk-main .rk-row{grid-template-columns:2.6em minmax(7em,1.2fr) 2fr 6.5em;}
+.rk-no{font-variant-numeric:tabular-nums;color:var(--muted);text-align:center}
+.rk-row.top1 .rk-no,.rk-row.top2 .rk-no,.rk-row.top3 .rk-no{color:#fff;border-radius:50%;width:1.9em;height:1.9em;line-height:1.9em;margin:0 auto;font-size:14px}
+.rk-row.top1 .rk-no{background:#d4a017}.rk-row.top2 .rk-no{background:#9aa5b1}.rk-row.top3 .rk-no{background:#b8743a}
+.rk-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-nm .chip{margin-left:6px}
+.rk-val{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rk-rate{text-align:right;font-variant-numeric:tabular-nums}
+.rk-rate.ok{color:var(--ok)}.rk-rate.ng{color:var(--ng)}
+.rk-none{padding:7px 14px;font-size:13px;color:var(--muted)}
+.rk-main .rk-bar{display:flex;align-items:center;gap:8px}
+.rk-main .rk-bar .prog{flex:1;margin:0}
+.unit .chips.st-menu{margin-top:10px}
 .rp-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .rp-title h2{margin:0;font-size:17px}
 .rp-title select{height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px}
@@ -215,6 +238,8 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 28px;font-size:13px;color
   .yoy td:first-child{font-size:12px}
   .tabs button{font-size:14px}
   .rp-head{display:none}
+  .rk-main .rk-row{grid-template-columns:2.4em 1fr 5.5em}
+  .rk-main .rk-bar{grid-column:2/-1;grid-row:2}
   .rp-row{grid-template-columns:repeat(3,1fr);padding:12px}
   .rp-name,.rp-profit{grid-column:1/-1}
   .rp-cell{text-align:left;background:var(--soft);border-radius:8px;padding:5px 9px}
@@ -476,7 +501,10 @@ function yoyCard() {
 }
 
 function menuRows(menu, prevMenu) {
-  const names = state.data.menus.filter(n => (menu[n] || 0) > 0 || (prevMenu && prevMenu[n] > 0));
+  menu = menu || {};
+  const known = state.data.menus || [];
+  const extra = [...Object.keys(menu), ...Object.keys(prevMenu || {})].filter(n => !known.includes(n));
+  const names = [...new Set([...known, ...extra])].filter(n => (menu[n] || 0) > 0 || (prevMenu && prevMenu[n] > 0));
   if (!names.length) return '<p class="note">この月の成約はまだありません。</p>';
   names.sort((a, b) => (menu[b] || 0) - (menu[a] || 0));
   const total = names.reduce((s, n) => s + (menu[n] || 0), 0) || 1;
@@ -488,6 +516,60 @@ function menuRows(menu, prevMenu) {
       <span class="n">${c}件 <span class="note">${Math.round(c / total * 100)}%</span></span>
       <span class="d ${dv > 0 ? 'up' : dv < 0 ? 'down' : ''}">${dv == null ? '—' : (dv > 0 ? '+' : '') + dv}</span></div>`;
   }).join('');
+}
+
+/* ---------- 成約メニュー（個人の値を店舗に集計） ---------- */
+function personOf(ym, name) { return (state.data.people[ym] || []).find(x => x.name === name); }
+function storeMenu(ym, store) {
+  const out = {};
+  (state.data.people[ym] || []).filter(p => p.store === store).forEach(p => {
+    Object.keys(p.menu || {}).forEach(n => { out[n] = (out[n] || 0) + (Number(p.menu[n]) || 0); });
+  });
+  return out;
+}
+function menuChips(menu, cls) {
+  const names = Object.keys(menu || {}).filter(n => menu[n] > 0).sort((a, b) => menu[b] - menu[a]);
+  return names.length ? `<div class="chips ${cls || ''}">${names.map(n => `<span>${esc(n)} ${menu[n]}</span>`).join('')}</div>` : '';
+}
+function menuCard(menu, prevMenu) {
+  return `<section class="card" style="margin-top:16px"><h2>メニュー別の成約項目数</h2>
+    <p class="note" style="margin:-6px 0 10px">右端は前年同月との差です。</p>
+    ${menuRows(menu, prevMenu)}</section>`;
+}
+
+/* ---------- 達成順位 ---------- */
+const RANK_ITEMS = [
+  ['商談件数', 'deals', num], ['提案件数', 'props', num], ['提案率', 'propRate', pct], ['提案項目数', 'items', num],
+  ['成約数', 'success', num], ['成約率', 'successRate', pct], ['買取提案数', 'buy', num]
+];
+// 目標が設定されている単位だけを達成率の高い順に並べる（同率は同順位）
+function rankList(units, k) {
+  const list = units.filter(u => u.t && u.t[k] > 0 && u.m[k] != null)
+    .map(u => Object.assign({}, u, { r: u.m[k] / u.t[k] }))
+    .sort((a, b) => b.r - a.r);
+  let prev = null, no = 0;
+  list.forEach((u, i) => { if (prev === null || u.r !== prev) no = i + 1; u.no = no; prev = u.r; });
+  return { list, none: units.length - list.length };
+}
+function rankRows(units, k, fmt, main) {
+  const { list, none } = rankList(units, k);
+  if (!list.length) return '<p class="rk-none">目標が設定されていません</p>';
+  return list.map(u => `<div class="rk-row ${u.no <= 3 ? 'top' + u.no : ''} ${u.type ? 'tap' : ''}" ${u.type ? tap(u.type, u.name) : ''}>
+      <span class="rk-no">${u.no}</span>
+      <span class="rk-nm">${esc(u.name)}${u.chip ? `<span class="chip">${esc(u.chip)}</span>` : ''}</span>
+      ${main ? `<span class="rk-bar">${progress(u.m[k], u.t[k])}<span class="rk-val">${fmt(u.m[k])}／${fmt(u.t[k])}</span></span>` : ''}
+      <span class="rk-rate ${u.r >= 1 ? 'ok' : 'ng'}">${pct(u.r)}${main ? '' : `<br><span class="rk-val">${fmt(u.m[k])}／${fmt(u.t[k])}</span>`}</span>
+    </div>`).join('') + (none ? `<p class="rk-none">目標なし ${none}件は順位の対象外</p>` : '');
+}
+function rankingSection(title, units) {
+  return `<section class="rp">
+    <div class="rp-title"><h2>${title}</h2></div>
+    <div style="padding:12px 16px">
+      <p class="note rk-intro">達成率（実績÷目標）の高い順です。粗利を先頭に、各項目の順位を並べています。</p>
+      <div class="rk-box rk-main"><h3>粗利 達成率<small>実績／目標（万円）</small></h3>${rankRows(units, 'profit', man, true)}</div>
+      <div class="rk-grid">${RANK_ITEMS.map(([l, k, f]) => `<div class="rk-box"><h3>${l}<small>達成率</small></h3>${rankRows(units, k, f, false)}</div>`).join('')}</div>
+    </div>
+  </section>`;
 }
 
 /* ---------- 店舗別 ---------- */
@@ -510,6 +592,7 @@ function renderStores() {
         ${cell('成約項目数', m.success, t && t.success, num)}
         ${cell('成約率', m.successRate, t && t.successRate, pct)}
       </div>
+      ${menuChips(s.menu && Object.keys(s.menu).length ? s.menu : storeMenu(state.month, s.store), 'st-menu')}
       <button type="button" class="link" data-store="${esc(s.store)}">メンバーを見る</button>
     </article>`;
   }).join('')}</div>`;
@@ -635,7 +718,13 @@ function renderReport() {
     </div>
     ${reportHead('担当者')}
     ${ppl.map(p => reportRow(p.name, p.store, metrics(p), p.target, fb.people[p.name], '', 'person')).join('')}
-  </section>`;
+  </section>
+  ${rankingSection('店舗別 達成順位', stores.map(st => {
+    const members = list.filter(p => p.store === st);
+    const a = aggregate(members);
+    return { name: st, chip: members.length + '名', m: a.m, t: targetMetrics(a.t), type: 'store' };
+  }))}
+  ${rankingSection('個人別 達成順位', list.map(p => ({ name: p.name, chip: p.store, m: metrics(p), t: targetMetrics(p.target), type: 'person' })))}`;
 }
 
 /* ---------- 個別成績ページ ---------- */
@@ -728,6 +817,16 @@ function gapList(m, t) {
     ${rows.map(r => typeof r === 'object' ? r.html : r).join('')}`;
 }
 
+function detailMenu() {
+  const { type, key } = state.detail, ym = state.month, py = shift(ym, -12);
+  if (type === 'person') {
+    const p = personOf(ym, key), pp = personOf(py, key);
+    return menuCard(p ? p.menu : {}, pp ? pp.menu : null);
+  }
+  const hasPrev = (state.data.people[py] || []).some(p => p.store === key);
+  return menuCard(storeMenu(ym, key), hasPrev ? storeMenu(py, key) : null);
+}
+
 function renderDetail() {
   const d = detailData(), back = '<button type="button" class="dt-back" data-back>‹ 一覧に戻る</button>';
   if (!d) return `${back}<div class="msg"><b>${ymLabel(state.month)}の${esc(state.detail.key)}のデータはありません</b>月を切り替えてください。</div>`;
@@ -748,6 +847,7 @@ function renderDetail() {
     <section class="card radar"><h2>目標に対する達成率</h2>${radar(m, t)}</section>
     <section class="card"><h2>KPIとの乖離</h2>${gapList(m, t)}</section>
   </div>
+  ${detailMenu()}
   <section class="card fb-card" style="margin-top:16px"><h2>フィードバック</h2>
     ${d.comment ? `<p>${esc(d.comment)}</p>` : '<p class="note">この月のフィードバックはまだありません。</p>'}</section>
   ${d.members ? `<section class="card"><h2>メンバー</h2>${d.members.map(p => {
