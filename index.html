@@ -3,984 +3,1814 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>バリューチェーン実績｜グットラックshima</title>
+<title>日次売上進捗ダッシュボード</title>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <style>
 :root{
-  --navy:#1e3a5f;--navy2:#2d5b8c;--bar:#b9c9dc;--bg:#edf1f6;--card:#fff;--line:#d8e0ea;
-  --soft:#f4f7fa;--prev:#5f86b3;--text:#1f2933;--muted:#5f6f82;--ok:#16834f;--ng:#cf3a3a;--accent:#e8720c;
-  color-scheme:light;
+  --navy:#1f3a5f; --navy2:#2c4f7c; --bg:#eef2f6; --card:#fff; --line:#dde3ea;
+  --text:#1b2533; --sub:#5b6878; --muted:#8a96a5;
+  --actual:#257de0; --forecast:#a9cdf5; --track:#e3e8ee; --plan:#1b2533;
+  --good:#008a17; --good-bg:#e5f4e7; --warn:#a86f00; --warn-bg:#fdf3dc; --bad:#d23435; --bad-bg:#fde8e8;
+  --accent:#e8720c;
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;font-weight:700;font-size:16px;line-height:1.6}
-button,select{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+html,body{margin:0}
+body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+  background:var(--bg);color:var(--text);font-size:15px;font-weight:700;line-height:1.5}
+button,input,select,textarea{font:inherit;font-weight:700;color:inherit}
+header{background:var(--navy);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:19px;margin:0;flex:1;min-width:200px}
+header .sync{font-size:13px;opacity:.85}
+header button{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:5px 12px;cursor:pointer}
+.demo-banner{background:#fff6e0;color:#7a5200;padding:8px 18px;font-size:13px;border-bottom:1px solid #f0dca8}
+.demo-banner button{margin-left:8px}
+nav.tabs{display:flex;gap:4px;padding:10px 18px 0;flex-wrap:wrap;background:var(--bg)}
+nav.tabs button{border:none;background:#d7dee7;color:var(--sub);padding:9px 18px;border-radius:8px 8px 0 0;cursor:pointer}
+nav.tabs button.on{background:var(--card);color:var(--navy)}
+main{padding:0 18px 90px;max-width:1280px;margin:0 auto}
+section.tab{display:none;background:var(--card);border-radius:0 10px 10px 10px;padding:18px}
+section.tab.on{display:block}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:16px 0 80px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 14px;cursor:pointer}
+.btn:hover{background:#f4f7fa}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.primary:hover{background:var(--navy2)}
+.btn.line{background:#06c755;border-color:#06c755;color:#fff}
+.btn.danger{color:var(--bad);border-color:#f2c4c4}
+.btn.small{padding:3px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+select,input[type=text],input[type=date],input[type=number],textarea{border:1px solid #c9d2dc;border-radius:6px;padding:6px 8px;background:#fff;min-width:0}
+textarea{width:100%;resize:vertical}
+.muted{color:var(--muted);font-weight:700;font-size:13px}
+.sub{color:var(--sub)}
+h2{font-size:17px;margin:0 0 10px;color:var(--navy)}
+h3{font-size:15px;margin:0 0 8px;color:var(--navy)}
 
-header{background:var(--navy);color:#fff}
-.head-in{max-width:1100px;margin:0 auto;padding:14px 16px}
-header h1{margin:0;font-size:21px;letter-spacing:.02em}
-header p{margin:2px 0 0;font-size:13px;opacity:.75}
+/* ---------- ダッシュボード ---------- */
+.dash-ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.dash-ctrl label{font-size:13px;color:var(--sub)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card.soft{background:#f7f9fb}
+.hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:center}
+.hero .big{font-size:42px;line-height:1.1;color:var(--text);letter-spacing:-.5px}
+.hero .big small{font-size:18px;color:var(--sub);margin-left:6px}
+.hero .lbl{font-size:13px;color:var(--sub)}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 12px;font-size:13px}
+.badge.good{background:var(--good-bg);color:var(--good)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.bad{background:var(--bad-bg);color:var(--bad)}
+.badge.none{background:#eef1f4;color:var(--sub)}
+.gbar{position:relative;margin:34px 0 30px}
+.gbar .track{height:26px;border-radius:4px;background:var(--track);position:relative;overflow:hidden}
+.gbar .fc{position:absolute;left:0;top:0;bottom:0;background:var(--forecast);border-radius:4px}
+.gbar .ac{position:absolute;left:0;top:0;bottom:0;background:var(--actual);border-radius:4px;border-right:2px solid #fff}
+.gbar .mk{position:absolute;top:-6px;bottom:-6px;width:0;border-left:2px solid var(--plan)}
+.gbar .mk.be{border-left:2px dashed var(--bad)}
+.gbar .mk.plan{border-left:2px dotted var(--plan)}
+.gbar .mk span{position:absolute;white-space:nowrap;font-size:12px;color:var(--sub);transform:translateX(-50%)}
+.gbar .mk.up span{bottom:100%;margin-bottom:2px}
+.gbar .mk.down span{top:100%;margin-top:2px}
+.mk-text{display:none;font-size:12px;color:var(--sub);margin:-4px 0 6px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.kpi{background:#f7f9fb;border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-width:0}
+.kpi .k{font-size:12px;color:var(--sub)}
+.kpi .v{font-size:23px;line-height:1.25;white-space:nowrap}
+.kpi .v small{font-size:13px;color:var(--sub);margin-left:2px}
+.kpi .d{font-size:12px;color:var(--sub)}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.staff-row{display:grid;grid-template-columns:80px minmax(0,1fr) 150px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eef1f4}
+.staff-row:last-child{border-bottom:none}
+.staff-row .nm{font-size:15px}
+.sbar{position:relative;height:16px;background:transparent}
+.sbar .t{position:absolute;left:0;top:0;bottom:0;background:var(--track);border-radius:4px}
+.sbar .f{position:absolute;left:0;top:0;bottom:0;background:var(--forecast);border-radius:4px}
+.sbar .a{position:absolute;left:0;top:0;bottom:0;background:var(--actual);border-radius:4px}
+.staff-row .num{text-align:right;font-size:14px;white-space:nowrap}
+.staff-row .num .r{font-size:12px;color:var(--sub)}
+.staff-row .meta{grid-column:2 / 4;font-size:12px;color:var(--sub);margin-top:-2px}
+.hbar-row{display:grid;grid-template-columns:100px minmax(0,1fr) 70px;gap:8px;align-items:center;padding:5px 0;font-size:14px}
+.hbar{height:14px;background:var(--actual);border-radius:0 4px 4px 0;min-width:2px}
+.hbar-row .v{text-align:right;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:#fff3e8;color:var(--accent);border:1px solid #f6d3b4;border-radius:6px;padding:1px 8px;font-size:14px}
+.deal-row{display:grid;grid-template-columns:70px 40px minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-bottom:1px solid #eef1f4}
+.deal-row:last-child{border-bottom:none}
+table.tbl{width:100%;border-collapse:collapse;font-size:14px}
+table.tbl th{background:#f1f4f8;color:var(--sub);font-size:12px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.tbl td{padding:7px 8px;border-bottom:1px solid #eef1f4;vertical-align:top}
+table.tbl td.n,table.tbl th.n{text-align:right;white-space:nowrap}
+table.tbl tfoot td{background:#f7f9fb;border-top:2px solid var(--line)}
+.stock{color:var(--accent);font-size:15px}
+.voice{border-left:4px solid var(--actual);background:#f7f9fb;border-radius:0 8px 8px 0;padding:9px 12px;margin-bottom:8px}
+.voice .who{font-size:12px;color:var(--sub);margin-top:4px}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+svg text{font-family:inherit;font-weight:700}
 
-.bar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
-.bar-in{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-.month{display:flex;align-items:center;gap:6px}
-.month button{width:38px;height:38px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:18px}
-.month button:disabled{opacity:.35;cursor:default}
-.month select{height:38px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 10px;font-size:17px}
-.tabs{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:10px}
-.tabs button{border:0;background:transparent;padding:7px 16px;border-radius:7px;color:var(--muted);cursor:pointer}
-.tabs button[aria-selected="true"]{background:var(--navy);color:#fff}
+/* ---------- 入力 ---------- */
+.form-sec{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.form-sec > h3{display:flex;align-items:center;gap:8px}
+.f-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 14px}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f label{font-size:12px;color:var(--sub)}
+.f input,.f select{width:100%}
+.unit-in{display:flex;align-items:center;gap:4px}
+.unit-in input{flex:1;text-align:right}
+.unit-in span{font-size:12px;color:var(--sub);white-space:nowrap}
+.drop{border:2px dashed #9fb3c8;border-radius:10px;padding:18px;text-align:center;color:var(--sub);background:#f7f9fb;cursor:pointer}
+.drop.over{background:#e8f1fb;border-color:var(--actual)}
+.queue{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.qitem{width:160px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;font-size:12px}
+.qitem img{width:100%;height:90px;object-fit:cover;display:block;background:#eee}
+.pdf-thumb{height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#fdecec;color:#c62828;padding:0 6px;text-align:center}
+.pdf-thumb b{font-size:20px}
+.pdf-thumb span{font-size:11px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.qitem .st{padding:5px 7px}
+.qitem .st.ok{color:var(--good)} .qitem .st.err{color:var(--bad)}
+.list-row{display:grid;gap:8px;align-items:start;padding:8px 0;border-bottom:1px dashed var(--line)}
+.list-row:last-child{border-bottom:none}
+.deal-in{grid-template-columns:140px minmax(0,1fr) auto 32px}
+.deal-in .pull{white-space:nowrap}
+.staff-sel{min-width:0;width:100%}
+.ro-val{border:1px solid #e3e8ee;background:#f4f6f9;border-radius:6px;padding:6px 8px;min-height:34px}
+.fixed-box{background:#f4f7fb;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px}
+.fixed-vals{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:2px;font-size:15px}
+.warn-line{color:var(--warn);margin-top:8px}
+.deal-hint{margin:-4px 0 8px;font-size:12px}
+#saMount .sa-user{color:#fff}
+.voice-in{grid-template-columns:120px minmax(0,1fr) 200px 32px}
+.x{border:none;background:#f4e1e1;color:var(--bad);border-radius:6px;width:30px;height:30px;cursor:pointer}
+.inq-grid{display:grid;grid-template-columns:120px 110px 110px;gap:6px;align-items:center;font-size:13px}
+.inq-grid input{width:100%;text-align:right}
+.inq-grid .h{color:var(--sub);font-size:12px;text-align:center}
+.pg-card{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;background:#fbfcfd}
+.pg-card.total{background:#f1f5fa}
+.pg-head{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.pg-head input{width:160px}
+.pg-grid{display:grid;grid-template-columns:70px repeat(6,minmax(0,1fr)) 64px;gap:4px;align-items:center;font-size:12px}
+.pg-grid input{width:100%;text-align:right;padding:4px 5px}
+.pg-grid .h{color:var(--sub);text-align:center}
+.pg-grid .rate{text-align:right;color:var(--sub)}
+.sr-card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fbfcfd}
+.sr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.sr-grid .f input{text-align:left}
+.sr-grid .f.n input{text-align:right}
+.check-line{font-size:13px;color:var(--sub);margin-top:6px}
+.savebar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 18px;display:none;gap:10px;align-items:center;z-index:20;box-shadow:0 -2px 8px rgba(0,0,0,.05)}
+.savebar.on{display:flex}
 
-main{max-width:1100px;margin:0 auto;padding:16px 16px 8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
-.card h2{margin:0 0 12px;font-size:17px}
-.note{color:var(--muted);font-size:13px}
-.msg{padding:40px 16px;text-align:center;color:var(--muted)}
-.msg b{display:block;color:var(--text);font-size:18px;margin-bottom:6px}
+/* ---------- LINE ---------- */
+.line-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+#lineText{font-family:inherit;font-weight:500;font-size:14px;line-height:1.6;min-height:520px}
+.cap-preview{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f3f5f8;margin-bottom:10px}
+.cap-preview img{width:100%;display:block}
+.cap-stage{position:fixed;left:-10000px;top:0}
+/* キャプチャ用カード（固定幅） */
+.cap{width:880px;background:#fff;color:#1b2533;padding:26px 30px;font-family:inherit}
+.cap .ttl{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--navy);padding-bottom:8px;margin-bottom:14px}
+.cap .ttl b{font-size:24px;color:var(--navy)}
+.cap .ttl span{font-size:15px;color:var(--sub)}
+.cap .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cap .kpi .v{font-size:26px}
+.cap .foot{margin-top:12px;font-size:13px;color:var(--sub);display:flex;justify-content:space-between}
 
-/* 粗利の進捗 */
-.hero{display:grid;grid-template-columns:1.6fr 1fr;gap:20px;align-items:end}
-.lbl{color:var(--muted);font-size:14px}
-.big{font-size:44px;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.big small{font-size:18px;margin-left:4px}
-.prog{position:relative;height:14px;background:var(--soft);border-radius:7px;margin:12px 0 6px;overflow:visible}
-.prog i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--navy2)}
-.prog i.ok{background:var(--ok)}
-.prog b{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--accent);border-radius:2px}
-.prog-txt{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted);flex-wrap:wrap}
-.compare{display:grid;gap:10px}
-.compare div{background:var(--soft);border-radius:10px;padding:10px 12px}
-.compare strong{display:block;font-size:20px;font-variant-numeric:tabular-nums}
-.up{color:var(--ok)}.down{color:var(--ng)}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1b2533;color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+#toast.on{opacity:.95}
 
-/* KPI */
-.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
-.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-top:4px solid var(--line)}
-.kpi.ok{border-top-color:var(--ok)}.kpi.ng{border-top-color:var(--ng)}
-.kpi .v{font-size:26px;font-variant-numeric:tabular-nums;line-height:1.3}
-.kpi .g{font-size:13px;color:var(--muted)}
-.kpi.ok .g em{color:var(--ok);font-style:normal}.kpi.ng .g em{color:var(--ng);font-style:normal}
-
-/* 推移グラフ */
-.chart svg{width:100%;height:auto;display:block}
-.chart .b{cursor:pointer}
-.chart text{font-family:inherit;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
-
-/* 前年比較 */
-.yoy{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.yoy th,.yoy td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-.yoy th:first-child,.yoy td:first-child{text-align:left;white-space:normal}
-.yoy thead th{font-size:13px;color:var(--muted)}
-.yoy tbody tr:first-child td{font-size:18px}
-/* 推移（スマホ用の横棒） */
-.trend-list{display:none}
-.tl-row{display:grid;grid-template-columns:5.6em 1fr 4.6em;gap:8px;align-items:center;width:100%;border:0;background:none;padding:4px 0;text-align:left;cursor:pointer;font-size:14px}
-.tl-row .track{position:relative;height:14px;background:var(--soft);border-radius:4px}
-.tl-row .track i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--bar)}
-.tl-row .track b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--accent)}
-.tl-row .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
-.tl-row.sel .track i{background:var(--navy2)}.tl-row.sel .n{color:var(--text)}
-.tl-row.py .track i{background:var(--prev)}.tl-row.py .n{color:var(--text)}
-
-/* メニュー */
-.menu-row{display:grid;grid-template-columns:8.5em 1fr 5.5em 4em;gap:10px;align-items:center;padding:5px 0;font-size:15px}
-.menu-row .track{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}
-.menu-row .track i{display:block;height:100%;background:var(--navy2);border-radius:6px}
-.menu-row .n{text-align:right;font-variant-numeric:tabular-nums}
-.menu-row .d{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
-
-/* 店舗・個人カード */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
-.unit{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
-.unit-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.unit-head h3{margin:0;font-size:18px}
-.chip{display:inline-block;font-size:12px;background:var(--soft);color:var(--muted);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:2px}
-.score{font-size:13px;color:var(--muted)}
-.score b{font-size:18px;color:var(--text)}
-.money{display:flex;align-items:baseline;gap:8px;margin-top:6px;flex-wrap:wrap}
-.money .v{font-size:26px;font-variant-numeric:tabular-nums}
-.money .t{font-size:13px;color:var(--muted)}
-.unit .prog{height:10px;margin:8px 0 12px}
-.cells{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.cell{background:var(--soft);border-radius:8px;padding:6px 9px}
-.cell .k{font-size:12px;color:var(--muted)}
-.cell .v{font-size:18px;font-variant-numeric:tabular-nums}
-.cell .t{font-size:12px;color:var(--muted)}
-.cell.ng .v{color:var(--ng)}.cell.ok .v{color:var(--ok)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.chips span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 9px}
-.link{margin-top:10px;border:0;background:none;color:var(--navy2);cursor:pointer;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
-.hist{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
-.hist th,.hist td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
-.hist th:first-child,.hist td:first-child{text-align:left}
-.hist th{color:var(--muted);font-size:12px}
-
-.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
-.filters label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
-.filters select{height:36px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px;color:var(--text)}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:12px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:0}
-
-/* 成績表 */
-.rp{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
-.rk-intro{margin:0 0 10px}
-.rk-main{margin-bottom:12px}
-.rk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-.rk-box{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.rk-box h3{margin:0;padding:9px 14px;font-size:15px;background:var(--soft);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
-.rk-box h3 small{font-size:12px;color:var(--muted)}
-.rk-main.rk-box h3{background:var(--navy);color:#fff;font-size:16px}
-.rk-main.rk-box h3 small{color:#dbe4ee}
-.rk-row{display:grid;grid-template-columns:2.4em 1fr auto;gap:8px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line);font-size:15px}
-.rk-row:last-child{border-bottom:0}
-.rk-main .rk-row{grid-template-columns:2.6em minmax(7em,1.2fr) 2fr 6.5em;}
-.rk-no{font-variant-numeric:tabular-nums;color:var(--muted);text-align:center}
-.rk-row.top1 .rk-no,.rk-row.top2 .rk-no,.rk-row.top3 .rk-no{color:#fff;border-radius:50%;width:1.9em;height:1.9em;line-height:1.9em;margin:0 auto;font-size:14px}
-.rk-row.top1 .rk-no{background:#d4a017}.rk-row.top2 .rk-no{background:#9aa5b1}.rk-row.top3 .rk-no{background:#b8743a}
-.rk-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rk-nm .chip{margin-left:6px}
-.rk-val{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.rk-rate{text-align:right;font-variant-numeric:tabular-nums}
-.rk-rate.ok{color:var(--ok)}.rk-rate.ng{color:var(--ng)}
-.rk-none{padding:7px 14px;font-size:13px;color:var(--muted)}
-.rk-main .rk-bar{display:flex;align-items:center;gap:8px}
-.rk-main .rk-bar .prog{flex:1;margin:0}
-.unit .chips.st-menu{margin-top:10px}
-.mm-wrap{overflow-x:auto}
-.mm{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
-.mm th,.mm td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-.mm th{background:var(--soft);font-size:12px;color:var(--muted)}
-.mm th:first-child,.mm td:first-child{text-align:left;position:sticky;left:0;background:#fff}
-.mm th:first-child{background:var(--soft)}
-.mm td.z{color:#c3ccd6}
-.mm td.sum,.mm th.sum{background:#f6f8fb;color:var(--navy)}
-.mm tr.total td{background:#f6f8fb;border-top:2px solid var(--line)}
-.mm .nm{background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);font-weight:700}
-.mm-list{display:none}
-.mm-item{border-bottom:1px solid var(--line);padding:10px 0}
-.mm-item:last-child{border-bottom:0}
-.mm-item .h{display:flex;justify-content:space-between;gap:8px}
-.mm-item .chips{margin-top:6px}
-.rp-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
-.rp-title h2{margin:0;font-size:17px}
-.rp-title select{height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px}
-.rp-head,.rp-row{display:grid;grid-template-columns:10em 1.5fr repeat(5,1fr);gap:6px 10px;padding:10px 16px;align-items:center}
-.rp-head{background:var(--soft);font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
-.rp-head span:not(:first-child){text-align:right}
-.rp-row{border-bottom:1px solid var(--line)}
-.rp-row:last-child{border-bottom:0}
-.rp-row.total{background:#f6f8fb}
-.rp-name b{font-size:16px}
-.rp-name .chip{margin-left:6px}
-.rp-cell{text-align:right;font-variant-numeric:tabular-nums}
-.rp-cell .k{display:none}
-.rp-cell .v{font-size:17px}
-.rp-cell small{font-size:12px;color:var(--muted);margin-left:2px}
-.rp-cell .r{display:block;font-size:12px;color:var(--muted)}
-.rp-cell.ng .v{color:var(--ng)}.rp-cell.ok .v{color:var(--ok)}
-.rp-fb{grid-column:1/-1;background:var(--soft);border-left:4px solid var(--navy2);border-radius:6px;padding:9px 12px;font-size:14px;line-height:1.85;font-weight:500;margin-top:2px}
-.rp-fb .note{font-weight:700}
-
-/* 名前リンク */
-.nm{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:var(--bar);text-decoration-thickness:2px;text-underline-offset:4px}
-.nm:hover{color:var(--navy2);text-decoration-color:var(--navy2)}
-.nm::after{content:"›";margin-left:5px;color:var(--navy2)}
-
-/* 押せるタイル */
-.tap{cursor:pointer;transition:background-color .15s,border-color .15s,box-shadow .15s}
-.tap:hover{background:#dde8f5;border-color:var(--navy2);box-shadow:0 0 0 1px var(--navy2)}
-.tap:active{background:#cddcef}
-.tap:hover .cell,.tap:hover .rp-cell{background:#fff}
-.tap:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
-.rp-row.tap:hover{box-shadow:inset 4px 0 0 var(--navy2);border-color:var(--line)}
-.rp-row.tap:hover .rp-fb{background:#fff}
-.tap .unit-head h3::after,.tap .rp-name b::after{content:"›";margin-left:6px;color:var(--navy2);font-size:1.1em}
-.tap-hint{margin:0 0 12px}
-
-/* 個別ページ */
-.dt-back{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 14px;cursor:pointer;margin-bottom:12px}
-.dt-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-.dt-head h2{margin:0;font-size:24px}
-.dt-head .lbl{margin-bottom:2px}
-.dt-money{text-align:right}
-.dt-money .v{font-size:30px;font-variant-numeric:tabular-nums;line-height:1.2}
-.dt-money .v small{font-size:15px;color:var(--muted);margin-left:4px}
-.dt-money .r{font-size:14px}
-.dt-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start}
-.dt-grid .card{margin-bottom:0}
-.radar svg{width:100%;height:auto;display:block;max-width:560px;margin:0 auto}
-.radar text{font-family:inherit;font-weight:700}
-.gap-sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.gap-sum div{flex:1;min-width:9em;background:var(--soft);border-radius:8px;padding:8px 10px}
-.gap-sum strong{display:block;font-size:18px}
-.gap-row{display:grid;grid-template-columns:6.2em 1fr 6.6em 3.6em;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
-.gap-row:last-child{border-bottom:0}
-.gap-track{position:relative;height:16px;background:var(--soft);border-radius:4px}
-.gap-track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--accent)}
-.gap-track i{position:absolute;top:2px;bottom:2px;border-radius:3px}
-.gap-track i.ok{background:var(--ok)}.gap-track i.ng{background:var(--ng)}
-.gap-row .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
-.gap-row .pc{text-align:right;font-variant-numeric:tabular-nums}
-.gap-scale{display:grid;grid-template-columns:6.2em 1fr 6.6em 3.6em;gap:8px;font-size:11px;color:var(--muted)}
-.gap-scale span:nth-child(2){display:flex;justify-content:space-between}
-.fb-card p{margin:0;font-weight:500;line-height:1.9;font-size:15px}
-.mem{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 2px;cursor:pointer;text-align:left}
-.mem:last-child{border-bottom:0}
-.mem:hover{background:var(--soft)}
-.mem .n{font-variant-numeric:tabular-nums;text-align:right}
-
-footer{max-width:1100px;margin:0 auto;padding:8px 16px 28px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
-
-@media (max-width:900px){
-  .kpis{grid-template-columns:repeat(3,1fr)}
+@media (max-width:1000px){
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .line-wrap{grid-template-columns:1fr}
 }
 @media (max-width:640px){
-  body{font-size:15px}
-  .bar-in{padding:8px 12px}
-  .month{width:100%;justify-content:space-between}
-  .month select{flex:1}
-  .tabs{width:100%}
-  .tabs button{flex:1;padding:7px 0}
-  main{padding:12px 12px 4px}
-  .hero{grid-template-columns:1fr}
-  .big{font-size:36px}
-  .kpis{grid-template-columns:repeat(2,1fr);gap:10px}
-  .grid{grid-template-columns:1fr}
-  .menu-row{grid-template-columns:7em 1fr 4.8em 3.4em;gap:6px;font-size:14px}
-  .chart svg,.chart-unit{display:none}
-  .trend-list{display:block}
-  .yoy th,.yoy td{padding:7px 3px;font-size:13px}
-  .yoy td:first-child{font-size:12px}
-  .tabs button{font-size:14px}
-  .rp-head{display:none}
-  .mm-wrap{display:none}
-  .mm-list{display:block}
-  .rk-main .rk-row{grid-template-columns:2.4em 1fr 5.5em}
-  .rk-main .rk-bar{grid-column:2/-1;grid-row:2}
-  .rp-row{grid-template-columns:repeat(3,1fr);padding:12px}
-  .rp-name,.rp-profit{grid-column:1/-1}
-  .rp-cell{text-align:left;background:var(--soft);border-radius:8px;padding:5px 9px}
-  .rp-profit{background:none;padding:0}
-  .rp-cell .k{display:block;font-size:12px;color:var(--muted)}
-  .rp-profit .k{display:none}
-  .rp-profit .v{font-size:22px}
-  .rp-profit .r{display:inline;margin-left:8px}
-  .rp-fb{background:#fff;border:1px solid var(--line);border-left:4px solid var(--navy2)}
-  .dt-grid{grid-template-columns:1fr}
-  .dt-money{text-align:left}
-  .gap-row,.gap-scale{grid-template-columns:5.4em 1fr 5.8em 3.2em;gap:6px}
-  .gap-row{font-size:13px}
-  .yoy tbody tr:first-child td{font-size:15px}
-}
-@media (max-width:400px){
-  .cells{grid-template-columns:repeat(2,1fr)}
-  .kpi .v{font-size:22px}
-}
-@media (prefers-reduced-motion:no-preference){
-  .prog i{transition:width .4s ease}
+  body{font-size:14px}
+  main{padding:0 8px 90px}
+  section.tab{padding:12px;border-radius:0 0 10px 10px}
+  nav.tabs{padding:8px 8px 0}
+  nav.tabs button{padding:8px 12px;flex:1}
+  header h1{font-size:16px}
+  .f-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gbar{margin:12px 0 10px}
+  .gbar .mk span{display:none}
+  .mk-text{display:block !important}
+  .g2,.hero{grid-template-columns:1fr}
+  .hero .big{font-size:34px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi .v{font-size:20px}
+  .staff-row{grid-template-columns:62px minmax(0,1fr) 108px}
+  .deal-in{grid-template-columns:96px minmax(0,1fr) auto 32px}
+  .deal-in .pull{padding:4px 6px;font-size:11px}
+  .voice-in{grid-template-columns:1fr 32px}
+  .voice-in > *:nth-child(1){grid-column:1}
+  .voice-in > *:nth-child(2),.voice-in > *:nth-child(3){grid-column:1 / 3}
+  .voice-in .x{grid-row:1;grid-column:2}
+  .inq-grid{grid-template-columns:110px minmax(0,1fr) minmax(0,1fr)}
+  .pg-grid{grid-template-columns:44px repeat(6,minmax(0,1fr));font-size:11px}
+  .pg-grid .rate{display:none}
+  .pg-grid input{padding:3px 2px;font-size:11px}
+  table.sales-tbl thead{display:none}
+  table.sales-tbl tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line);padding:6px 0}
+  table.sales-tbl td{border:none;padding:1px 4px}
+  table.sales-tbl td.hide-sp{display:none}
+  table.sales-tbl tfoot tr{background:#f7f9fb}
 }
 </style>
 </head>
 <body>
 <header>
-  <div class="head-in">
-    <h1>バリューチェーン実績</h1>
-    <p>グットラックshima　アシスト営業の月次サマリー</p>
-  </div>
+  <h1>日次売上進捗ダッシュボード</h1>
+  <span class="sync" id="syncStatus"></span>
+  <button id="btnReload">更新</button>
+  <span id="saMount"></span>
 </header>
-
-<div class="bar">
-  <div class="bar-in">
-    <div class="month">
-      <button type="button" id="prev" aria-label="前の月">‹</button>
-      <select id="monthSel" aria-label="対象月"></select>
-      <button type="button" id="next" aria-label="次の月">›</button>
-    </div>
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="overall" aria-selected="true">全体</button>
-      <button type="button" role="tab" data-tab="stores" aria-selected="false">店舗別</button>
-      <button type="button" role="tab" data-tab="people" aria-selected="false">個人</button>
-      <button type="button" role="tab" data-tab="report" aria-selected="false">成績表</button>
-    </div>
-  </div>
+<div class="demo-banner" id="demoBanner" style="display:none">
+  デモモード：GAS未接続のため、スプレッドシートには保存されず、この端末のブラウザ内にだけ保存されます。
+  <button class="btn small" id="btnSample">サンプル日報を読み込む</button>
 </div>
+<nav class="tabs">
+  <button data-tab="dash" class="on">ダッシュボード</button>
+  <button data-tab="input">日報入力</button>
+  <button data-tab="line">LINE報告</button>
+  <button data-tab="stores" id="tabStoresBtn" style="display:none">店舗設定</button>
+</nav>
+<main>
+  <!-- ===== ダッシュボード ===== -->
+  <section class="tab on" id="tab-dash">
+    <div class="dash-ctrl">
+      <label>店舗</label><select id="dStore"></select>
+      <label>報告日</label><select id="dDate"></select>
+      <span class="grow"></span>
+      <button class="btn small" id="btnEditThis">この日報を編集</button>
+    </div>
+    <div id="dashBody"></div>
+  </section>
 
-<main id="view"><div class="msg"><b>読み込み中です</b>スプレッドシートから集計しています。</div></main>
+  <!-- ===== 日報入力 ===== -->
+  <section class="tab" id="tab-input">
+    <div class="row" style="margin-bottom:12px">
+      <select id="iLoad"><option value="">既存の日報を呼び出す…</option></select>
+      <button class="btn" id="btnNew">新規作成</button>
+      <span class="grow"></span>
+      <span class="muted" id="editState"></span>
+    </div>
 
-<footer>
-  <span id="updated"></span>
-  <span>©M-Creative Lounge合同会社</span>
-</footer>
+    <div class="form-sec">
+      <h3>① 画像・テキストから取り込む</h3>
+      <div class="drop" id="drop">
+        販売明細・社員別進捗の<b>PDF</b>をここにドロップ／タップして選択<br><span class="muted">ExcelからPDF保存したものを読み取ります（スキャンしたPDF・画像は不可）</span>
+        <input type="file" id="fileIn" accept="application/pdf,.pdf" multiple hidden>
+      </div>
+      <div class="queue" id="queue"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="btnExtract" disabled>読み取って反映</button>
+        <button class="btn" id="btnClearQueue">ファイルをクリア</button>
+        <button class="btn small" id="btnDump" style="display:none">解析テキストをコピー</button>
+      </div>
+      <details style="margin-top:12px">
+        <summary class="sub" style="cursor:pointer">LINEの日報テキストを貼り付けて取り込む</summary>
+        <textarea id="pasteText" rows="6" placeholder="目標：1,350万&#10;損益分岐点：1,260万&#10;実績：911万 …" style="margin-top:8px"></textarea>
+        <button class="btn" id="btnExtractText" style="margin-top:6px">テキストを読み取って反映</button>
+      </details>
+    </div>
+
+    <div id="formBody"></div>
+  </section>
+
+  <!-- ===== 店舗設定 ===== -->
+  <section class="tab" id="tab-stores">
+    <p class="sub" style="margin-top:0">粗利目標・損益分岐点など、日々変わらない値を<b>店舗×月度</b>ごとに登録します（管理者だけに表示）。店舗の担当者は日報でこれらを入力せず、ここの値が自動で使われます。</p>
+    <div class="grid g2">
+      <div class="card">
+        <h3 id="stFormTitle">設定を登録</h3>
+        <div class="f-grid" id="stForm"></div>
+        <div class="f" style="margin-top:10px"><label>営業メンバー（1行に1人。商談ボードの営業担当名で入力。新規日報の「商談車輌」に並び、商談中の在庫番号を自動で取り込みます）</label><textarea id="stMembers" rows="5" placeholder="村上&#10;加藤快&#10;鈴木&#10;斎藤&#10;石川"></textarea><div class="check-line" id="stMemberHelp"></div></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="btnStSave">この内容で保存</button>
+          <button class="btn" id="btnStNew">クリア</button>
+          <span class="grow"></span>
+          <button class="btn danger" id="btnStDel" style="display:none">削除</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>登録済みの設定</h3>
+        <div id="stList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== LINE報告 ===== -->
+  <section class="tab" id="tab-line">
+    <div class="dash-ctrl">
+      <label>店舗</label><select id="lStore"></select>
+      <label>報告日</label><select id="lDate"></select>
+      <label><input type="checkbox" id="optSummary" checked> 進捗サマリー行を付ける</label>
+    </div>
+    <div class="line-wrap">
+      <div>
+        <h3>報告テキスト</h3>
+        <textarea id="lineText"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn line" id="btnCopyText">テキストをコピー</button>
+          <button class="btn" id="btnShareText">LINEで共有（スマホ）</button>
+          <button class="btn small" id="btnRegen">文面を作り直す</button>
+        </div>
+        <p class="muted">テキストは貼り付け前にここで直接直せます。「文面を作り直す」で最新の日報から再生成します。</p>
+      </div>
+      <div>
+        <h3>報告用画像</h3>
+        <div id="capList"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>©M-Creative Lounge合同会社</footer>
+
+<div class="savebar" id="saveBar">
+  <span class="muted grow" id="saveHint">未保存の変更があります</span>
+  <button class="btn danger" id="btnDelete">削除</button>
+  <button class="btn primary" id="btnSave">保存する</button>
+</div>
+<div class="cap-stage" id="capStage"></div>
+<div id="toast"></div>
+
+<!-- ===== 共通ログイン（商談ボード・日報で共通。同じドメインなので一度ログインすれば両方で使える） ===== -->
+<style>
+  .sa-overlay{position:fixed;inset:0;z-index:9999;background:rgba(22,41,63,.72);display:none;align-items:center;justify-content:center;padding:16px;}
+  .sa-overlay.on{display:flex;}
+  .sa-box{background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);width:100%;max-width:380px;padding:26px 24px 22px;font-family:-apple-system,'Hiragino Sans','Yu Gothic','Noto Sans JP',sans-serif;color:#1f2d3d;}
+  .sa-box h2{margin:0 0 4px;font-size:20px;color:#1e3a5f;}
+  .sa-box .sa-sub{margin:0 0 16px;font-size:13px;color:#64748b;}
+  .sa-box label{display:block;font-size:13px;color:#64748b;margin:12px 0 4px;font-weight:bold;}
+  .sa-box input{width:100%;box-sizing:border-box;height:44px;border:1px solid #cfd8e3;border-radius:8px;padding:0 12px;font-size:16px;}
+  .sa-box input:focus{outline:2px solid #2563eb;border-color:#2563eb;}
+  .sa-box .sa-btn{width:100%;height:46px;margin-top:18px;border:0;border-radius:8px;background:#1e3a5f;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;}
+  .sa-box .sa-btn:disabled{opacity:.6;cursor:default;}
+  .sa-box .sa-link{display:block;margin:12px auto 0;background:none;border:0;color:#64748b;font-size:13px;text-decoration:underline;cursor:pointer;}
+  .sa-box .sa-err{min-height:20px;margin-top:10px;color:#d64550;font-size:14px;font-weight:bold;}
+  .sa-box .sa-note{font-size:12px;color:#64748b;margin-top:8px;}
+  .sa-user{display:inline-flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap;}
+  .sa-user .sa-name{font-weight:bold;}
+  .sa-user button{background:rgba(255,255,255,.16);color:inherit;border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer;}
+</style>
+<div class="sa-overlay" id="saOverlay" role="dialog" aria-modal="true" aria-labelledby="saTitle">
+  <form class="sa-box" id="saForm" autocomplete="on" novalidate>
+    <h2 id="saTitle">ログイン</h2>
+    <p class="sa-sub" id="saSub">商談ボード・日報・車両検索で共通のアカウントです</p>
+    <div id="saLoginFields">
+      <label for="saEmail">ID</label>
+      <input type="text" id="saEmail" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例：keita_kusaba" required>
+      <label for="saPw">パスワード</label>
+      <input type="password" id="saPw" autocomplete="current-password" required>
+    </div>
+    <div id="saChangeFields" style="display:none">
+      <label for="saCur">今のパスワード</label>
+      <input type="password" id="saCur" autocomplete="current-password">
+      <label for="saNew">新しいパスワード（8文字以上）</label>
+      <input type="password" id="saNew" autocomplete="new-password">
+      <label for="saNew2">新しいパスワード（確認）</label>
+      <input type="password" id="saNew2" autocomplete="new-password">
+    </div>
+    <div class="sa-err" id="saErr"></div>
+    <button type="submit" class="sa-btn" id="saBtn">ログイン</button>
+    <button type="button" class="sa-link" id="saCancel" style="display:none">キャンセル</button>
+    <p class="sa-note" id="saNote">パスワードを忘れたときは管理者に再発行を依頼してください。</p>
+  </form>
+</div>
+<script>
+/**
+ * ShimaAuth：ログイン状態の管理
+ *   ShimaAuth.init({ api: GAS_API_URL, system: 'shodan', onReady: () => {...}, mount: 要素 })
+ *   ShimaAuth.token()  … API呼び出しに付けるトークン
+ *   ShimaAuth.check(json) … APIの応答が「ログインが必要」なら再ログイン画面を出して true を返す
+ */
+window.ShimaAuth = (function () {
+  const KEY = 'shima_auth_v1';
+  let cfg = null, mode = 'login', readyDone = false, waiters = [];
+  const $ = id => document.getElementById(id);
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function save(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} }
+  let state = load();
+
+  function token() { return state && state.token || ''; }
+  function user() { return state && state.user || null; }
+  function isAdmin() { return !!(user() && user().role === 'admin'); }
+
+  async function post(body) {
+    const res = await fetch(cfg.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    return res.json();
+  }
+  function setMode(m) {
+    mode = m;
+    const change = m !== 'login';
+    $('saLoginFields').style.display = change ? 'none' : '';
+    $('saChangeFields').style.display = change ? '' : 'none';
+    $('saTitle').textContent = m === 'login' ? 'ログイン' : (m === 'force' ? 'パスワードを変更してください' : 'パスワード変更');
+    $('saSub').textContent = m === 'force' ? '仮パスワードでログインしました。自分のパスワードを決めてください'
+      : (m === 'change' ? 'ほかの端末ではログアウトされます' : '商談ボード・日報・車両検索で共通のアカウントです');
+    $('saBtn').textContent = change ? '変更する' : 'ログイン';
+    $('saCancel').style.display = m === 'change' ? '' : 'none';
+    $('saNote').style.display = m === 'login' ? '' : 'none';
+    $('saCur').parentNode && ($('saCur').style.display = $('saCur').previousElementSibling.style.display = m === 'force' ? 'none' : '');
+    $('saErr').textContent = '';
+    ['saCur', 'saNew', 'saNew2', 'saPw'].forEach(id => { $(id).value = ''; });
+  }
+  function show(m) {
+    setMode(m || 'login');
+    $('saOverlay').classList.add('on');
+    setTimeout(() => { const f = m === 'login' || !m ? ($('saEmail').value ? $('saPw') : $('saEmail')) : (m === 'force' ? $('saNew') : $('saCur')); f && f.focus(); }, 30);
+  }
+  function hide() { $('saOverlay').classList.remove('on'); }
+
+  function renderUser() {
+    if (!cfg || !cfg.mount) return;
+    const u = user();
+    cfg.mount.innerHTML = u ? `<span class="sa-user"><span class="sa-name"></span>
+      <button type="button" data-sa="pw">パスワード変更</button><button type="button" data-sa="out">ログアウト</button></span>` : '';
+    if (u) cfg.mount.querySelector('.sa-name').textContent = u.name + (u.role === 'admin' ? '（管理者）' : '');
+  }
+  function ready() {
+    hide(); renderUser();
+    if (!readyDone) { readyDone = true; cfg.onReady && cfg.onReady(user()); }
+    else if (cfg.onRelogin) cfg.onRelogin(user());
+    const w = waiters; waiters = []; w.forEach(f => f());
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    const err = $('saErr'), btn = $('saBtn');
+    err.textContent = '';
+    btn.disabled = true;
+    try {
+      if (mode === 'login') {
+        if (!$('saEmail').value.trim() || !$('saPw').value) { err.textContent = 'IDとパスワードを入力してください'; return; }
+        const j = await post({ action: 'login', email: $('saEmail').value.trim(), password: $('saPw').value });
+        if (!j.ok) { err.textContent = j.error || 'ログインできませんでした'; return; }
+        state = { token: j.data.token, user: j.data.user, pw: $('saPw').value };
+        if (j.data.user.must_change) { save({ token: state.token, user: state.user }); show('force'); return; }
+        delete state.pw; save(state); ready();
+      } else {
+        const nw = $('saNew').value, nw2 = $('saNew2').value;
+        if (nw.length < 8) { err.textContent = '新しいパスワードは8文字以上にしてください'; return; }
+        if (nw !== nw2) { err.textContent = '確認用のパスワードが一致しません'; return; }
+        const cur = mode === 'force' ? (state && state.pw) || '' : $('saCur').value;
+        const j = await post({ action: 'changePassword', token: token(), current: cur, next: nw });
+        if (!j.ok) { if (j.auth) { logout(true); return; } err.textContent = j.error || '変更できませんでした'; return; }
+        state = { token: token(), user: j.data.user }; save(state);
+        if (mode === 'change') { hide(); renderUser(); alert('パスワードを変更しました'); } else ready();
+      }
+    } catch (ex) {
+      err.textContent = '通信できませんでした：' + ex.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function logout(silent) {
+    const t = token();
+    state = null; save(null); renderUser();
+    if (t && !silent) { try { await post({ action: 'logout', token: t }); } catch (e) {} }
+    show('login');
+  }
+
+  /** APIの応答を見て、ログイン切れなら再ログインを促す */
+  function check(json) {
+    if (json && json.auth) {
+      state = null; save(null); renderUser();
+      show('login');
+      return true;
+    }
+    return false;
+  }
+  /** 再ログインが終わるまで待つ */
+  function whenReady() { return new Promise(r => { if (token() && !$('saOverlay').classList.contains('on')) r(); else waiters.push(r); }); }
+
+  function init(c) {
+    cfg = c;
+    $('saForm').addEventListener('submit', submit);
+    $('saCancel').addEventListener('click', hide);
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-sa]'); if (!b) return;
+      if (b.dataset.sa === 'out') { if (confirm('ログアウトしますか？')) logout(); }
+      if (b.dataset.sa === 'pw') show('change');
+    });
+    window.addEventListener('storage', e => {       // 別タブ（日報⇔商談ボード）でのログイン・ログアウトに追従
+      if (e.key !== KEY) return;
+      state = load(); renderUser();
+      if (!state) show('login'); else if ($('saOverlay').classList.contains('on') && !state.user.must_change) ready();
+    });
+    if (state && state.user && state.user.must_change) { state = null; save(null); }
+    if (!token()) { show('login'); return; }
+    ready();
+    // 名前・権限の変更を拾うため、裏で最新のアカウント情報を取り直す
+    post({ action: 'me', token: token() }).then(j => {
+      if (check(j)) return;
+      if (j.ok) { state.user = j.data.user; save(state); renderUser(); cfg.onUser && cfg.onUser(state.user); }
+    }).catch(() => {});
+  }
+
+  return { init, token, user, isAdmin, check, whenReady, logout, post, show };
+})();
+</script>
+<!-- ===== 共通ログインここまで ===== -->
 
 <script>
-// GASウェブアプリのURL（デプロイ後に貼り替え）
-const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzd-c4_kdvbAv4mH4rFDvypG0It779UlB1CRr-PUScITIm2ud-TGDUszWswsV3JSRZiAg/exec';
+/* ============================================================
+   設定：GASウェブアプリのURL（空ならデモモード）
+   保存先は GAS 経由で Googleスプレッドシート（将来 kintone へ移行：Code_kintone.gs）
+   ============================================================ */
+const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw2jUv4WDDz7T8vjhuHSpZjRvqkjbFYLjQH__O8iz-ADAo_s-kcDrFt9mvXV-8nAICFGg/exec';
+const DEMO = !GAS_API_URL;
+const LS_KEY = 'daily_sales_reports_v1';
+const LS_UI = 'daily_sales_ui_v1';
 
-const state = { data: null, month: '', tab: 'overall', store: '', sort: 'store', open: {}, rpStore: '', detail: null };
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- 定義 ---------- */
+const INQ = [['freedial','フリーダイヤル'],['landline','一般固定'],['mobile','携帯'],['line_mail','LINE・メール'],['visit','来店']];
+const FIELDS = [['target','目標'],['actual','実績'],['lease','リース分'],['collect_wait','回収待ち'],['prospect','見込み'],['forecast','見通し']];
+const METRICS = [['units','台数','台'],['sales','売上','千円'],['gp','粗利','千円']];
+const WEEK = ['日','月','火','水','木','金','土'];
 
-/* ---------- 指標の計算 ---------- */
-function metrics(x) {
-  const deals = x.deals1 + x.deals2;
-  const props = x.props1 + x.deals2;           // ②は商談＝提案
-  const items = x.items1 + x.items2;
-  return {
-    profit: x.profit, deals, props, items, success: x.success, buy: x.buy,
-    propRate: deals ? props / deals : null,
-    successRate: items ? x.success / items : null,
-    itemsPer: props ? items / props : null,
-    avgProfit: x.success ? x.profit / x.success : null
-  };
+/* ---------- ユーティリティ ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { if (v === '' || v == null) return null; if (typeof v === 'number') return isFinite(v) ? v : null;
+  const s = String(v).replace(/[，,\s円%万千台件]/g,'').replace(/[０-９．－]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace('ー','-');
+  if (s === '' || s === '-') return null; const n = Number(s); return isFinite(n) ? n : null; };
+const first = (...a) => { for (const v of a) if (v != null && v !== '' && isFinite(v)) return Number(v); return null; };
+const fmt = (n, d = 0) => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('ja-JP', {minimumFractionDigits:d, maximumFractionDigits:d});
+const man = k => k == null ? null : Math.round(k / 10);           // 千円 → 万円
+const fmtMan = k => k == null ? '—' : fmt(man(k)) + '万';
+const signMan = k => k == null ? '—' : (k >= 0 ? '+' : '−') + fmt(Math.abs(man(k))) + '万';
+const pct = (a, b) => (a == null || !b) ? null : a / b * 100;
+const fmtPct = (p, d = 1) => p == null ? '—' : fmt(p, d) + '%';
+const shortName = n => String(n || '').trim().split(/[\s　]+/)[0];
+const isoDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const jpDate = iso => { if (!iso) return ''; const d = new Date(iso + 'T00:00:00'); return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日(${WEEK[d.getDay()]})`; };
+const shortDate = iso => { if (!iso) return ''; const d = new Date(iso + 'T00:00:00'); return `${d.getMonth()+1}/${d.getDate()}`; };
+const clone = o => JSON.parse(JSON.stringify(o));
+function toast(msg, ms = 2600){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), ms); }
+function getPath(o, p){ return p.split('.').reduce((a, k) => a == null ? undefined : a[k], o); }
+function setPath(o, p, v){ const ks = p.split('.'); let a = o; ks.slice(0,-1).forEach((k, i) => { if (a[k] == null) a[k] = /^\d+$/.test(ks[i+1]) ? [] : {}; a = a[k]; }); a[ks[ks.length-1]] = v; }
+function loadUI(){ try { return JSON.parse(localStorage.getItem(LS_UI) || '{}'); } catch(e){ return {}; } }
+function saveUI(p){ try { localStorage.setItem(LS_UI, JSON.stringify(Object.assign(loadUI(), p))); } catch(e){} }
+
+/* ---------- データ構造 ---------- */
+const emptyMetric = () => ({target:null, actual:null, lease:null, collect_wait:null, prospect:null, forecast:null});
+const emptyStaff = (name = '') => ({name, units:emptyMetric(), sales:emptyMetric(), gp:emptyMetric()});
+/** アカウントの所属店舗（例：大阪）から日報の店舗名（例：62:大阪-店舗型）を推定する */
+function storeFromAccount(){
+  const u = window.ShimaAuth && ShimaAuth.user(); if (!u || !u.store) return '';
+  const names = [...new Set([...(typeof storeSettings !== 'undefined' ? storeSettings.map(x => x.store) : []), ...(typeof reports !== 'undefined' ? reports.map(r => r.store) : [])])];
+  const hit = names.find(s => s && s.indexOf(u.store) >= 0);
+  return hit || '';
 }
-function targetMetrics(t) {
-  if (!t) return null;
-  return Object.assign({}, t, {
-    propRate: t.deals ? t.props / t.deals : null,
-    successRate: t.items ? t.success / t.items : null
+function emptyReport(){
+  return { id:'', report_date:isoDate(new Date()), store:(canAdmin() ? (loadUI().lastStore || storeFromAccount()) : (storeFromAccount() || loadUI().lastStore || '')), period:'', month:String(new Date().getMonth()+1), reporter:'',
+    target_man:null, breakeven_man:null, actual_man:null, prospects:'', collect_wait:'',
+    deals:[{staff:'', stock_nos:''}], inq_today:{}, inq_total:{}, store_close_rate:null, sales_close_rate:null,
+    voices:[], summary:{}, staff:[], total:null, workdays:{month_days:null, elapsed_days:null, remaining_days:null},
+    sales_rows:[], note:'', updated_at:'' };
+}
+function normMetric(m){ const o = emptyMetric(); if (m) Object.keys(o).forEach(k => o[k] = num(m[k])); return o; }
+function normStaff(s){ return {name: (s && s.name) || '', units:normMetric(s && s.units), sales:normMetric(s && s.sales), gp:normMetric(s && s.gp)}; }
+function normReport(r){
+  const e = emptyReport(); const o = Object.assign(e, clone(r || {}));
+  o.staff = (o.staff || []).map(normStaff); o.total = o.total ? normStaff(o.total) : null;
+  o.workdays = Object.assign({month_days:null, elapsed_days:null, remaining_days:null}, o.workdays || {});
+  o.deals = (o.deals || []).map(d => ({staff:d.staff || '', stock_nos: Array.isArray(d.stock_nos) ? d.stock_nos.join('/') : (d.stock_nos || '')}));
+  o.voices = (o.voices || []).map(v => ({staff:v.staff || '', text:v.text || '', customer:v.customer || ''}));
+  o.inq_today = o.inq_today || {}; o.inq_total = o.inq_total || {};
+  return o;
+}
+function sumStaff(staff){
+  if (!staff || !staff.length) return null;
+  const t = emptyStaff('TOTAL');
+  METRICS.forEach(([m]) => FIELDS.forEach(([f]) => { let s = null; staff.forEach(st => { const v = st[m][f]; if (v != null) s = (s || 0) + v; }); t[m][f] = s; }));
+  return t;
+}
+const hasVal = m => m && Object.values(m).some(v => v != null);
+
+/* ---------- 計算 ---------- */
+function calc(r){
+  const tot = (r.total && (hasVal(r.total.gp) || hasVal(r.total.sales))) ? r.total : sumStaff(r.staff);
+  const g = tot ? tot.gp : {}, s = tot ? tot.sales : {}, u = tot ? tot.units : {};
+  const sm = r.summary || {};
+  const cfg = getSetting(r.store, r.period, r.month) || {};
+  const gpT = first(g.target, r.target_man != null ? r.target_man * 10 : null, cfg.gp_target_man != null ? cfg.gp_target_man * 10 : null);
+  const gpA = first(g.actual, sm.gp_k, r.actual_man != null ? r.actual_man * 10 : null);
+  const be = first(r.breakeven_man != null ? r.breakeven_man * 10 : null, cfg.breakeven_man != null ? cfg.breakeven_man * 10 : null);
+  const gpF = first(g.forecast, gpA != null && (g.prospect != null || g.collect_wait != null) ? gpA + (g.prospect || 0) + (g.collect_wait || 0) : null);
+  const salesT = first(s.target, cfg.sales_target_man != null ? cfg.sales_target_man * 10 : null), salesA = first(s.actual, sm.sales_k);
+  const salesF = first(s.forecast);
+  const unitsT = first(u.target, cfg.units_target), unitsA = first(u.actual, sm.units, r.sales_rows && r.sales_rows.length ? r.sales_rows.length : null);
+  const unitsF = first(u.forecast);
+  const w = r.workdays || {};
+  const md = first(w.month_days, cfg.month_days), el = first(w.elapsed_days);
+  const rem = first(w.remaining_days, md != null && el != null ? md - el : null);
+  const plan = first(w.planned_gp_k, gpT != null && md && el != null ? gpT * el / md : null);
+  const pace = gpA != null && md && el ? gpA / el * md : null;
+  const need = gpT != null && gpA != null && rem ? Math.max(0, gpT - gpA) / rem : null;
+  const gpRate = first(sm.gp_rate, salesA ? gpA / salesA * 100 : null);
+  const perUnitGp = first(sm.per_unit_gp_k, unitsA && gpA != null ? gpA / unitsA : null);
+  let st = ['none', '目標未入力'];
+  const ref = gpF != null ? gpF : pace;
+  if (gpT != null && ref != null){
+    if (ref >= gpT) st = ['good', '目標達成見込み'];
+    else if (be != null && ref >= be) st = ['warn', '損益分岐点はクリア見込み'];
+    else if (be != null) st = ['bad', '損益分岐点 未達リスク'];
+    else st = ['warn', '目標未達の見通し'];
+  }
+  return {tot, gpT, gpA, be, gpF, salesT, salesA, salesF, unitsT, unitsA, unitsF, md, el, rem, plan, pace, need, gpRate, perUnitGp, status:st,
+    gpPct: pct(gpA, gpT), salesPct: pct(salesA, salesT), unitsPct: pct(unitsA, unitsT), dayPct: md && el != null ? el / md * 100 : null};
+}
+
+/* ---------- API ---------- */
+async function apiList(){
+  if (DEMO){ try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch(e){ return []; } }
+  const res = await fetch(GAS_API_URL + '?type=reports&token=' + encodeURIComponent(ShimaAuth.token()));
+  const j = await res.json(); authGuard(j); if (!j.ok) throw new Error(j.error); return j.data;
+}
+async function apiPost(body){
+  body.token = ShimaAuth.token();
+  const res = await fetch(GAS_API_URL, {method:'POST', body: JSON.stringify(body)});
+  const j = await res.json(); authGuard(j); return j;
+}
+/** ログイン切れなら再ログイン画面を出して処理を止める */
+function authGuard(j){ if (ShimaAuth.check(j)){ const e = new Error('ログインしてください'); e.auth = true; throw e; } }
+
+/* ---------- 商談ボードの商談（担当者を選ぶと在庫番号を取り込む） ---------- */
+let shodanDeals = [];
+const SHODAN_SKIP_HOT = ['AA', '移動'];   // 入札会・店舗間移動は商談車輌に入れない
+async function loadShodanDeals(){
+  if (DEMO) return;
+  try {
+    const res = await fetch(GAS_API_URL + '?type=shodan_deals&token=' + encodeURIComponent(ShimaAuth.token()));
+    const j = await res.json(); authGuard(j);
+    if (j.ok) shodanDeals = j.data || [];
+  } catch(e){ if (!e.auth) console.warn('商談ボードの読み込みに失敗', e); }
+}
+const nameKey = s => String(s || '').replace(/[\s　]/g, '');
+const shodanReps = () => [...new Set(shodanDeals.map(d => d.rep).filter(Boolean))];
+/** 担当者名から商談ボードの営業担当を探す（完全一致→姓が一致→前方一致の順） */
+function matchRep(staff){
+  const k = nameKey(staff), sn = nameKey(shortName(staff));
+  if (!k) return {reps:[]};
+  const reps = shodanReps();
+  let hit = reps.filter(r => nameKey(r) === k);
+  if (!hit.length) hit = reps.filter(r => nameKey(r) === sn);
+  if (!hit.length) hit = reps.filter(r => { const rk = nameKey(r); return Math.min(rk.length, k.length) >= 2 && (rk.startsWith(k) || k.startsWith(rk)); });
+  return {reps: hit};
+}
+function stockNosFor(staff){
+  const m = matchRep(staff);
+  if (m.reps.length !== 1) return {rep: null, ambiguous: m.reps, nos: []};
+  const nos = shodanDeals.filter(d => d.rep === m.reps[0] && SHODAN_SKIP_HOT.indexOf(String(d.hot)) < 0)
+    .map(d => String(d.stock_no).trim()).filter(Boolean);
+  const uniq = [...new Set(nos)].sort((a, b) => a.localeCompare(b, 'ja', {numeric:true}));
+  return {rep: m.reps[0], nos: uniq};
+}
+/** i行目の担当者の商談車輌を商談ボードから取り込む。ask=true なら既存の在庫番号を上書きする前に確認 */
+function pullDeal(i, ask){
+  const row = draft.deals[i]; if (!row) return false;
+  if (!row.staff){ toast('先に担当者を入力してください'); return false; }
+  if (!shodanDeals.length){ toast('商談ボードの商談を読み込めていません。「更新」を押してからお試しください', 4000); return false; }
+  const r = stockNosFor(row.staff);
+  if (!r.rep){ toast(r.ambiguous.length ? `「${row.staff}」に当てはまる担当者が複数います（${r.ambiguous.join('・')}）。名前を正確に入れてください` : `商談ボードに「${row.staff}」さんの担当がありません`, 4500); return false; }
+  if (!r.nos.length){ toast(`商談ボードに ${r.rep} さんの商談中の車両はありません`); return false; }
+  const next = r.nos.join('/');
+  if (row.stock_nos && row.stock_nos !== next && ask && !confirm(`${r.rep} さんの在庫番号を商談ボードの内容（${r.nos.length}台）に置き換えますか？\n\n今：${row.stock_nos}\n商談ボード：${next}`)) return false;
+  row.stock_nos = next;
+  toast(`商談ボードから ${r.rep} さんの ${r.nos.length}台を取り込みました`);
+  return true;
+}
+/** 全員分を商談ボードから取り込む（上書き）。quiet=true ならトーストを出さない */
+function pullAllDeals(quiet){
+  let people = 0, total = 0; const miss = [];
+  draft.deals.forEach(row => {
+    if (!row.staff) return;
+    const r = stockNosFor(row.staff);
+    if (!r.rep){ miss.push(row.staff); return; }
+    row.stock_nos = r.nos.join('/'); people++; total += r.nos.length;
+  });
+  if (!quiet) toast(`商談ボードから ${people}人・${total}台を取り込みました` + (miss.length ? `（${miss.join('・')} は商談ボードの担当者と一致しません）` : ''), 4500);
+  return {people, total, miss};
+}
+/** 担当者の選択肢：店舗設定の営業メンバー → 商談ボードでこの店舗の商談を持つ担当者 → 入力済みの担当者 */
+function staffCandidates(d){
+  const st = getSetting(d.store, d.period, d.month);
+  const members = (st && st.members) || [];
+  const fromShodan = shodanDeals.filter(x => x.store && d.store && d.store.indexOf(x.store) >= 0).map(x => x.rep);
+  return [...new Set([...members, ...fromShodan, ...d.deals.map(x => x.staff)].filter(Boolean))];
+}
+function staffSelect(i, val, cands){
+  const others = shodanReps().filter(r => !cands.includes(r)).sort((a, b) => a.localeCompare(b, 'ja'));
+  const o = n => `<option value="${esc(n)}" ${n === val ? 'selected' : ''}>${esc(n)}</option>`;
+  return `<select data-k="deals.${i}.staff" class="staff-sel"><option value="">担当者を選ぶ</option>${cands.map(o).join('')}`
+    + (others.length ? `<optgroup label="ほかの担当者（商談ボード）">${others.map(o).join('')}</optgroup>` : '')
+    + `<option value="__other">一覧にない人を入力…</option></select>`;
+}
+async function apiSave(rep, base, force){
+  if (DEMO){
+    const list = await apiList(); rep.id = rep.report_date + '_' + rep.store; rep.updated_at = new Date().toISOString();
+    const i = list.findIndex(x => x.id === rep.id); if (i >= 0) list[i] = rep; else list.push(rep);
+    localStorage.setItem(LS_KEY, JSON.stringify(list)); return {ok:true, data:{id:rep.id, updated_at:rep.updated_at}};
+  }
+  return apiPost({action:'save', report:rep, base_updated_at:base, force:!!force});
+}
+async function apiDelete(id){
+  if (DEMO){ const list = (await apiList()).filter(x => x.id !== id); localStorage.setItem(LS_KEY, JSON.stringify(list)); return {ok:true}; }
+  return apiPost({action:'delete', id});
+}
+/* ---------- 店舗設定（目標・損益分岐点など日々変わらない値。店舗×月度） ---------- */
+const LS_STORE = 'daily_sales_store_settings_v1';
+const stKey = (store, period, month) => [store, period || '', month || ''].join('|');
+const canAdmin = () => DEMO || (window.ShimaAuth && ShimaAuth.isAdmin());
+async function apiListStores(){
+  if (DEMO){ try { return JSON.parse(localStorage.getItem(LS_STORE) || '[]'); } catch(e){ return []; } }
+  try { const res = await fetch(GAS_API_URL + '?type=stores&token=' + encodeURIComponent(ShimaAuth.token())); const j = await res.json(); authGuard(j); return j.ok ? (j.data || []) : []; }
+  catch(e){ if (e.auth) throw e; console.warn('店舗設定の読み込みに失敗', e); return []; }
+}
+async function apiSaveStore(st){
+  st.key = stKey(st.store, st.period, st.month);
+  if (DEMO){ const list = await apiListStores(); st.updated_at = new Date().toISOString(); const i = list.findIndex(x => x.key === st.key); if (i >= 0) list[i] = st; else list.push(st); localStorage.setItem(LS_STORE, JSON.stringify(list)); return {ok:true}; }
+  return apiPost({action:'saveStore', setting:st});
+}
+async function apiDeleteStore(key){
+  if (DEMO){ localStorage.setItem(LS_STORE, JSON.stringify((await apiListStores()).filter(x => x.key !== key))); return {ok:true}; }
+  return apiPost({action:'deleteStore', key});
+}
+let storeSettings = [];
+const monthOrder = st => (Number(st.period) || 0) * 100 + (Number(st.month) || 0);
+/** 店舗・期・月度に合う設定。完全一致がなければ、その店舗で直前の月度の設定を使う */
+function getSetting(store, period, month){
+  if (!store) return null;
+  const list = storeSettings.filter(x => x.store === store);
+  if (!list.length) return null;
+  const exact = list.find(x => String(x.period || '') === String(period || '') && String(x.month || '') === String(month || ''));
+  if (exact) return Object.assign({exact:true}, exact);
+  const target = (Number(period) || 0) * 100 + (Number(month) || 0);
+  const sorted = list.slice().sort((a, b) => monthOrder(b) - monthOrder(a));
+  const prior = sorted.find(x => monthOrder(x) <= target) || sorted[0];
+  return Object.assign({exact:false}, prior);
+}
+/** その店舗のいちばん新しい月度の設定（新規日報の期・月度の初期値に使う） */
+function latestSetting(store){
+  return storeSettings.filter(x => x.store === store).sort((a, b) => monthOrder(b) - monthOrder(a))[0] || null;
+}
+
+/* ---------- 状態 ---------- */
+let reports = [];
+let draft = normReport(emptyReport());
+let draftBase = '';     // 編集元の updated_at
+let dirty = false;
+
+async function reload(){
+  $('#syncStatus').textContent = '読み込み中…';
+  try {
+    const sd = loadShodanDeals();
+    const ss = apiListStores().then(x => { storeSettings = x; });
+    reports = (await apiList()).map(normReport).sort((a, b) => a.report_date < b.report_date ? 1 : a.report_date > b.report_date ? -1 : 0);
+    $('#syncStatus').textContent = (DEMO ? 'デモ' : '同期') + ' ' + new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'}) + ' ／ 日報 ' + reports.length + '件';
+    await sd; await ss;
+  } catch(e){ if (e.auth){ $('#syncStatus').textContent = 'ログインしてください'; return; } $('#syncStatus').textContent = '読み込み失敗'; toast('読み込みに失敗しました：' + e.message, 5000); }
+  $('#tabStoresBtn').style.display = canAdmin() ? '' : 'none';
+  fillSelectors(); renderDash(); renderLoadSelect(); renderLine(); renderStoreList();
+  if (document.querySelector('#tab-input.on')) renderForm();
+}
+const stores = () => [...new Set(reports.map(r => r.store).filter(Boolean))];
+const reportsOf = store => reports.filter(r => r.store === store);
+function findReport(store, date){ return reports.find(r => r.store === store && r.report_date === date); }
+
+function fillSelectors(){
+  const ui = loadUI(); const ss = stores();
+  [['#dStore','#dDate'],['#lStore','#lDate']].forEach(([sSel, dSel]) => {
+    const cur = $(sSel).value || ui.dashStore || ss[0] || '';
+    $(sSel).innerHTML = ss.length ? ss.map(s => `<option ${s === cur ? 'selected' : ''}>${esc(s)}</option>`).join('') : '<option value="">（日報なし）</option>';
+    const st = $(sSel).value; const curD = $(dSel).value;
+    const rs = reportsOf(st);
+    $(dSel).innerHTML = rs.map(r => `<option value="${r.report_date}" ${r.report_date === curD ? 'selected' : ''}>${jpDate(r.report_date)}</option>`).join('');
   });
 }
-// 宮部コメントの仮採点：目標を上回った項目に加点（15点満点）
-const WEIGHTS = [['profit',4],['deals',3],['props',2],['propRate',1],['items',1],['success',2],['successRate',2]];
-function score(m, t) {
-  if (!t) return null;
-  return WEIGHTS.reduce((s, [k, w]) => s + (m[k] != null && t[k] != null && m[k] >= t[k] ? w : 0), 0);
-}
 
-/* ---------- 表示用 ---------- */
-const man = (v) => v == null ? '—' : (Math.round(v / 1000) / 10).toLocaleString('ja-JP', {maximumFractionDigits: 1});
-const pct = (v) => v == null ? '—' : Math.round(v * 100) + '%';
-const num = (v, d = 0) => v == null ? '—' : Number(v).toLocaleString('ja-JP', {minimumFractionDigits: d, maximumFractionDigits: d});
-const ymShort = (ym) => ym.slice(2, 4) + '年' + Number(ym.slice(5)) + '月';
-const ymLabel = (ym) => ym.slice(0, 4) + '年' + Number(ym.slice(5)) + '月';
-const status = (v, t) => (v == null || t == null || !t) ? '' : (v >= t ? 'ok' : 'ng');
-function shift(ym, d) {
-  const dt = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)) - 1 + d, 1);
-  return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
-}
-function progress(actual, target) {
-  if (!target) return '';
-  const max = Math.max(actual, target) || 1;
-  const w = Math.min(100, actual / max * 100), g = target / max * 100;
-  return `<div class="prog" role="img" aria-label="目標に対して${pct(actual / target)}"><i class="${actual >= target ? 'ok' : ''}" style="width:${w}%"></i><b style="left:calc(${g}% - 1.5px)"></b></div>`;
-}
-function cell(label, v, t, fmt) {
-  const st = t == null ? '' : status(v, t);
-  return `<div class="cell ${st}"><div class="k">${label}</div><div class="v">${fmt(v)}</div>${t == null ? '' : `<div class="t">目標 ${fmt(t)}</div>`}</div>`;
-}
-
-/* ---------- 全体 ---------- */
-function renderOverall() {
-  const d = state.data, ym = state.month, o = d.overall[ym], g = d.goals;
-  const m = metrics(o);
-  const prev = d.overall[shift(ym, -1)];
-  const yoy = o.profitPrevYear;
-  const mom = prev ? prev.profit : null;
-  const diff = (a, b) => (b == null || !b) ? '<strong>—</strong>' : `<strong class="${a >= b ? 'up' : 'down'}">${a >= b ? '+' : ''}${Math.round((a / b - 1) * 100)}%</strong>`;
-
-  const kpi = (label, v, goal, fmt, goalTxt) => {
-    const st = status(v, goal);
-    return `<div class="kpi ${st}"><div class="lbl">${label}</div><div class="v">${fmt(v)}</div><div class="g">${goalTxt}${st ? `　<em>${st === 'ok' ? '達成' : '未達'}</em>` : ''}</div></div>`;
-  };
-
-  return `
-  <section class="card">
-    <div class="hero">
-      <div>
-        <div class="lbl">${ymLabel(ym)}のアシスト粗利</div>
-        <div class="big">${man(m.profit)}<small>万円</small></div>
-        ${progress(m.profit, g.overallProfit)}
-        <div class="prog-txt"><span>目標 ${man(g.overallProfit)}万円</span><span>達成率 ${pct(m.profit / g.overallProfit)}</span></div>
+/* ============================================================
+   ダッシュボード
+   ============================================================ */
+function renderDash(){
+  const r = findReport($('#dStore').value, $('#dDate').value);
+  const box = $('#dashBody');
+  if (!r){ box.innerHTML = `<div class="empty">日報がまだありません。「日報入力」タブから登録してください。${DEMO ? '上の「サンプル日報を読み込む」で表示例を確認できます。' : ''}</div>`; return; }
+  const c = calc(r);
+  box.innerHTML = `
+    <div class="card" style="margin-bottom:14px">
+      <div class="row" style="margin-bottom:6px">
+        <h2 style="margin:0">${esc(r.period ? r.period + '期' : '')}${esc(r.month ? r.month + '月度' : '')}　${esc(r.store)}</h2>
+        <span class="badge ${c.status[0]}">${statusIcon(c.status[0])} ${esc(c.status[1])}</span>
+        <span class="grow"></span><span class="muted">${jpDate(r.report_date)} 時点${c.el != null ? `／稼働 ${c.el}/${c.md}日（残り${c.rem}日）` : ''}</span>
       </div>
-      <div class="compare">
-        <div><span class="lbl">前年同月比（${man(yoy)}万円）</span>${diff(m.profit, yoy)}</div>
-        <div><span class="lbl">前月比（${man(mom)}万円）</span>${diff(m.profit, mom)}</div>
-      </div>
+      ${heroHTML(c)}
     </div>
-  </section>
+    ${kpiHTML(c)}
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card"><h3>営業別 粗利進捗</h3>${staffHTML(r)}</div>
+      <div class="card"><h3>月内の粗利推移</h3>${trendHTML(r)}</div>
+      <div class="card"><h3>問い合わせ件数（累計）</h3>${inqHTML(r)}</div>
+      <div class="card"><h3>商談中の車輌</h3>${dealsHTML(r)}${pipeHTML(r)}</div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>販売実績明細</h3>${salesHTML(r)}</div>
+    <div class="card" style="margin-top:14px"><h3>お客様の声</h3>${voicesHTML(r)}</div>`;
+}
+const statusIcon = s => ({good:'✔', warn:'▲', bad:'✖', none:'－'}[s] || '');
 
-  <div class="kpis">
-    ${kpi('商談数', m.deals, null, num, `トラック販売 ${num(o.deals1)}／VCのみ ${num(o.deals2)}`)}
-    ${kpi('提案率', m.propRate, g.proposalRate, pct, `目標 ${pct(g.proposalRate)}`)}
-    ${kpi('平均提案項目数', m.itemsPer, g.itemsPerProposal, v => num(v, 2), `目標 ${num(g.itemsPerProposal, 1)}`)}
-    ${kpi('成約率', m.successRate, g.successRate, pct, `目標 ${pct(g.successRate)}　成約 ${num(m.success)}項目`)}
-    ${kpi('平均粗利', m.avgProfit, g.avgProfit, v => man(v) + '万円', `目標 ${man(g.avgProfit)}万円`)}
+function heroHTML(c){
+  if (c.gpA == null && c.gpT == null) return '<div class="empty">粗利の数値がありません</div>';
+  const max = Math.max(c.gpT || 0, c.gpF || 0, c.be || 0, c.gpA || 0) * 1.04 || 1;
+  const w = v => Math.max(0, Math.min(100, v / max * 100));
+  const mk = (v, cls, label, pos) => v == null ? '' : `<div class="mk ${cls} ${pos}" style="left:${w(v)}%"><span>${label}</span></div>`;
+  return `<div class="hero">
+    <div>
+      <div class="lbl">粗利 実績 ／ 目標</div>
+      <div class="big">${fmtMan(c.gpA)}<small>／ ${fmtMan(c.gpT)}　進捗 ${fmtPct(c.gpPct)}</small></div>
+      <div class="gbar" title="実績 ${fmt(c.gpA)}千円／見通し ${fmt(c.gpF)}千円／目標 ${fmt(c.gpT)}千円">
+        <div class="track">
+          ${c.gpF != null ? `<div class="fc" style="width:${w(c.gpF)}%"></div>` : ''}
+          <div class="ac" style="width:${w(c.gpA || 0)}%"></div>
+        </div>
+        ${mk(c.gpT, '', '目標 ' + fmtMan(c.gpT), 'up')}
+        ${mk(c.be, 'be', '損益分岐 ' + fmtMan(c.be), 'down')}
+        ${mk(c.plan, 'plan', '計画進度 ' + fmtMan(c.plan), planSide(w(c.plan), c.gpT != null ? w(c.gpT) : null, c.be != null ? w(c.be) : null))}
+      </div>
+      <div class="mk-text">計画進度 ${fmtMan(c.plan)}／損益分岐 ${fmtMan(c.be)}／目標 ${fmtMan(c.gpT)}</div>
+      <div class="legend"><span><i style="background:var(--actual)"></i>実績</span><span><i style="background:var(--forecast)"></i>見通し（見込み・回収待ち込み）</span><span><i style="border:2px dashed var(--bad);width:10px;height:10px"></i>損益分岐点</span><span><i style="border:2px dotted var(--plan);width:10px;height:10px"></i>稼働日ベースの計画</span></div>
+    </div>
+    <div class="card soft">
+      <div class="lbl">計画比（稼働日ベース）</div>
+      <div style="font-size:28px" class="${c.gpA != null && c.plan != null ? (c.gpA - c.plan >= 0 ? 'pos' : 'neg') : ''}">${c.plan != null && c.gpA != null ? signMan(c.gpA - c.plan) : '—'}</div>
+      <div class="lbl" style="margin-top:8px">損益分岐点まで</div>
+      <div style="font-size:22px">${c.be != null && c.gpA != null ? (c.gpA >= c.be ? '<span class="pos">達成済み ' + signMan(c.gpA - c.be) + '</span>' : 'あと ' + fmtMan(c.be - c.gpA)) : '—'}</div>
+      <div class="lbl" style="margin-top:8px">目標まで</div>
+      <div style="font-size:22px">${c.gpT != null && c.gpA != null ? (c.gpA >= c.gpT ? '<span class="pos">達成</span>' : 'あと ' + fmtMan(c.gpT - c.gpA)) : '—'}${c.need != null && c.gpA < c.gpT ? `<span class="muted">（1日 ${fmtMan(c.need)}）</span>` : ''}</div>
+    </div>
+  </div>`;
+}
+
+function planSide(p, t, b){ // 目標ラベル(上)・損益分岐ラベル(下)と重ならない側へ
+  const dUp = t == null ? 99 : Math.abs(p - t), dDown = b == null ? 99 : Math.abs(p - b);
+  return dUp > dDown ? 'up' : 'down';
+}
+function kpiHTML(c, cls = ''){
+  const tile = (k, v, unit, d) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}<small>${unit || ''}</small></div><div class="d">${d || '&nbsp;'}</div></div>`;
+  return `<div class="kpis ${cls}">
+    ${tile('見通し（着地予想）', c.gpF != null ? fmt(man(c.gpF)) : '—', '万', c.gpF != null && c.gpT ? `目標比 ${fmtPct(pct(c.gpF, c.gpT))}` : '')}
+    ${tile('ペース着地', c.pace != null ? fmt(man(c.pace)) : '—', '万', '今のペースが続いた場合')}
+    ${tile('売上', c.salesA != null ? fmt(man(c.salesA)) : '—', '万', c.salesT ? `目標 ${fmtMan(c.salesT)}／${fmtPct(c.salesPct)}` : '')}
+    ${tile('販売台数', fmt(c.unitsA), '台', c.unitsT ? `目標 ${fmt(c.unitsT)}台／見通し ${fmt(c.unitsF)}台` : '')}
+    ${tile('粗利率', c.gpRate != null ? fmt(c.gpRate, 1) : '—', '%', '')}
+    ${tile('台当たり粗利', c.perUnitGp != null ? fmt(man(c.perUnitGp)) : '—', '万', '')}
+  </div>`;
+}
+
+function staffHTML(r){
+  const st = (r.staff || []).filter(s => s.name);
+  if (!st.length) return '<div class="empty">社員別進捗のデータがありません（Excelの進捗表キャプチャを取り込むと表示されます）</div>';
+  const max = Math.max(1, ...st.map(s => Math.max(s.gp.target || 0, s.gp.forecast || 0, s.gp.actual || 0)));
+  const w = v => (v || 0) / max * 100;
+  return st.slice().sort((a, b) => (b.gp.target || 0) - (a.gp.target || 0)).map(s => {
+    const g = s.gp; const p = pct(g.actual, g.target);
+    return `<div class="staff-row" title="${esc(s.name)}：粗利 実績${fmt(g.actual)}／見通し${fmt(g.forecast)}／目標${fmt(g.target)}（千円）">
+      <div class="nm">${esc(shortName(s.name))}</div>
+      <div class="sbar"><div class="t" style="width:${w(g.target)}%"></div><div class="f" style="width:${w(g.forecast)}%"></div><div class="a" style="width:${w(g.actual)}%"></div></div>
+      <div class="num">${fmtMan(g.actual)} / ${fmtMan(g.target)} <span class="r">${fmtPct(p, 0)}</span></div>
+      <div class="meta">台数 ${fmt(s.units.actual)}/${fmt(s.units.target)}台　売上 ${fmtMan(s.sales.actual)}/${fmtMan(s.sales.target)}${s.gp.prospect ? `　見込み粗利 ${fmtMan(s.gp.prospect)}` : ''}</div>
+    </div>`;
+  }).join('') + `<div class="legend" style="margin-top:8px"><span><i style="background:var(--actual)"></i>実績</span><span><i style="background:var(--forecast)"></i>見通し</span><span><i style="background:var(--track)"></i>目標</span></div>`;
+}
+
+function trendHTML(r){
+  const pts = reportsOf(r.store).filter(x => x.period === r.period && x.month === r.month && x.report_date <= r.report_date)
+    .map(x => ({d:x.report_date, c:calc(x)})).filter(p => p.c.gpA != null).sort((a, b) => a.d < b.d ? -1 : 1);
+  const c = calc(r);
+  if (pts.length < 2) return `<div class="empty">日報が2日分以上たまると、粗利の積み上げと計画線が表示されます。（現在 ${pts.length}日分）</div>`;
+  const W = 520, H = 230, L = 46, R = 12, T = 14, B = 28;
+  const md = c.md || 22;
+  const xs = p => L + ((p.c.el != null ? p.c.el : pts.indexOf(p) + 1) / md) * (W - L - R);
+  const ymax = Math.max(c.gpT || 0, c.be || 0, ...pts.map(p => p.c.gpA)) * 1.08;
+  const y = v => T + (1 - v / ymax) * (H - T - B);
+  const grid = [0, .25, .5, .75, 1].map(f => { const v = ymax * f; return `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f4"/><text x="${L-6}" y="${y(v)+4}" font-size="11" fill="#8a96a5" text-anchor="end">${fmt(man(v))}</text>`; }).join('');
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${xs(p).toFixed(1)},${y(p.c.gpA).toFixed(1)}`).join('');
+  const planLine = c.gpT ? `<line x1="${L}" y1="${y(0)}" x2="${W-R}" y2="${y(c.gpT)}" stroke="#1b2533" stroke-width="2" stroke-dasharray="2 4"/>` : '';
+  const hline = (v, col, dash, label) => v ? `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="${dash}"/><text x="${W-R}" y="${y(v)-4}" font-size="11" fill="#5b6878" text-anchor="end">${label}</text>` : '';
+  const dots = pts.map(p => `<g><circle cx="${xs(p)}" cy="${y(p.c.gpA)}" r="5" fill="#257de0" stroke="#fff" stroke-width="2"/><circle cx="${xs(p)}" cy="${y(p.c.gpA)}" r="14" fill="transparent"><title>${shortDate(p.d)}　粗利 ${fmtMan(p.c.gpA)}${p.c.plan != null ? '（計画 ' + fmtMan(p.c.plan) + '）' : ''}</title></circle></g>`).join('');
+  const xl = pts.map(p => `<text x="${xs(p)}" y="${H-8}" font-size="11" fill="#8a96a5" text-anchor="middle">${shortDate(p.d)}</text>`).join('');
+  const lastP = pts[pts.length-1];
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="月内の粗利推移">
+    ${grid}${hline(c.gpT, '#1b2533', '6 3', '目標')}${hline(c.be, '#d23435', '6 3', '損益分岐')}${planLine}
+    <path d="${line}" fill="none" stroke="#257de0" stroke-width="2"/>${dots}${xl}
+    <text x="${xs(lastP)+8}" y="${y(lastP.c.gpA)+4}" font-size="12" fill="#1b2533">${fmtMan(lastP.c.gpA)}</text>
+  </svg><div class="legend"><span><i style="background:var(--actual)"></i>粗利実績（累計・万円）</span><span>点線：稼働日ベースの計画</span></div>`;
+}
+
+function inqHTML(r){
+  const t = r.inq_total || {}, d = r.inq_today || {};
+  const vals = INQ.map(([k, l]) => [l, num(t[k]), num(d[k])]);
+  if (vals.every(v => v[1] == null)) return '<div class="empty">問い合わせ件数がありません</div>';
+  const max = Math.max(1, ...vals.map(v => v[1] || 0));
+  const total = first(num(t.total), vals.reduce((s, v) => s + (v[1] || 0), 0));
+  const today = vals.reduce((s, v) => s + (v[2] || 0), 0);
+  return vals.map(([l, v, dd]) => `<div class="hbar-row" title="${l}：累計${fmt(v)}件（本日${fmt(dd)}件）"><div>${l}</div><div><div class="hbar" style="width:${(v || 0) / max * 100}%"></div></div><div class="v">${fmt(v)}件${dd ? `<span class="muted"> +${dd}</span>` : ''}</div></div>`).join('')
+    + `<div class="row" style="margin-top:8px;font-size:14px"><span>問合総数 <b>${fmt(total)}件</b>（本日 ${fmt(today)}件）</span><span>店舗成約率 <b>${fmtPct(num(r.store_close_rate))}</b></span><span>営業成約率 <b>${fmtPct(num(r.sales_close_rate))}</b></span></div>`;
+}
+
+const splitNos = s => String(s || '').split(/[\/／,、\s]+/).map(x => x.trim()).filter(Boolean);
+function dealsHTML(r){
+  const ds = (r.deals || []).filter(d => d.staff || d.stock_nos);
+  if (!ds.length) return '<div class="empty">商談車輌の登録がありません</div>';
+  const total = ds.reduce((s, d) => s + splitNos(d.stock_nos).length, 0);
+  return `<div class="muted" style="margin-bottom:4px">合計 ${total}台</div>` + ds.map(d => { const nos = splitNos(d.stock_nos);
+    return `<div class="deal-row"><div>${esc(d.staff)}</div><div class="muted">${nos.length}台</div><div class="chips">${nos.map(n => `<span class="chip">${esc(n)}</span>`).join('') || '<span class="muted">—</span>'}</div></div>`; }).join('');
+}
+function pipeHTML(r){
+  const p = splitLines(r.prospects), w = splitLines(r.collect_wait);
+  if (!p.length && !w.length) return '';
+  return `<div style="margin-top:10px"><h3>見込・回収待ち</h3>${p.length ? `<div class="sub">見込</div><ul style="margin:2px 0 6px 18px;padding:0">${p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${w.length ? `<div class="sub">回収待ち</div><ul style="margin:2px 0 0 18px;padding:0">${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`;
+}
+const splitLines = s => String(s || '').split(/\n/).map(x => x.replace(/^[・\s]+/, '').trim()).filter(Boolean);
+
+function salesHTML(r, compact = false){
+  const rows = r.sales_rows || [];
+  if (!rows.length) return '<div class="empty">販売明細がありません（Excelの販売明細キャプチャを取り込むと表示されます）</div>';
+  let tp = 0, tg = 0;
+  const body = rows.map((s, i) => { const p = num(s.price), g = num(s.gross_profit); tp += p || 0; tg += g || 0; const rate = pct(g, p);
+    return `<tr>
+      <td><span class="stock">${esc(s.stock_no)}</span> <span class="muted">${esc(s.rank || '')}</span><div class="muted">${esc(s.model || '')}</div></td>
+      ${compact ? '' : `<td class="hide-sp">${esc(s.stock_store || '')}<div class="muted">在庫 ${s.stock_months != null ? fmt(num(s.stock_months), 2) : '—'}ヶ月</div></td>`}
+      <td class="n">${fmtMan(p != null ? p / 1000 : null)}</td>
+      <td class="n"><b>${fmtMan(g != null ? g / 1000 : null)}</b><div class="muted">${fmtPct(rate)}</div></td>
+      <td>${esc(shortName(s.sales_rep))}<div class="muted">${esc(s.destination || '')}</div></td>
+    </tr>`; }).join('');
+  return `<table class="tbl sales-tbl"><thead><tr><th>在庫番号・車輌</th>${compact ? '' : '<th>在庫店舗</th>'}<th class="n">販売価格</th><th class="n">粗利・粗利率</th><th>販売担当・販売先</th></tr></thead>
+    <tbody>${body}</tbody>
+    <tfoot><tr><td>合計 ${rows.length}台</td>${compact ? '' : '<td class="hide-sp"></td>'}<td class="n">${fmtMan(tp / 1000)}</td><td class="n"><b>${fmtMan(tg / 1000)}</b><div class="muted">${fmtPct(pct(tg, tp))}</div></td><td><span class="muted">台当たり ${fmtMan(tg / 1000 / rows.length)}</span></td></tr></tfoot></table>`;
+}
+
+function voicesHTML(r){
+  const vs = (r.voices || []).filter(v => v.text);
+  if (!vs.length) return '<div class="empty">登録がありません</div>';
+  return vs.map(v => `<div class="voice">「${esc(v.text)}」<div class="who">${v.customer ? '→ ' + esc(v.customer) : ''}${v.staff ? '　担当：' + esc(v.staff) : ''}</div></div>`).join('');
+}
+
+/* ============================================================
+   日報入力フォーム
+   ============================================================ */
+function renderLoadSelect(){
+  $('#iLoad').innerHTML = '<option value="">既存の日報を呼び出す…</option>' + reports.map(r => `<option value="${esc(r.id)}">${jpDate(r.report_date)}　${esc(r.store)}</option>`).join('');
+}
+function startNew(){
+  const d = normReport(emptyReport());
+  const prev = reports.find(r => r.store === d.store) || (canAdmin() ? reports[0] : null);
+  if (prev){ // 前回の日報から、変わりにくい項目を引き継ぐ（目標・損益分岐点などは店舗設定から）
+    Object.assign(d, {store:prev.store, period:prev.period, month:prev.month, reporter:prev.reporter,
+      prospects:prev.prospects, collect_wait:prev.collect_wait, deals:clone(prev.deals)});
+    d.staff = prev.staff.map(s => { const n = emptyStaff(s.name); METRICS.forEach(([m]) => n[m].target = s[m].target); return n; });
+  }
+  // 店舗設定に新しい月度があれば、期・月度はそちらに合わせる
+  const ls = latestSetting(d.store);
+  if (ls && (!prev || monthOrder(ls) > monthOrder(prev))){ d.period = ls.period; d.month = ls.month; }
+  const st = getSetting(d.store, d.period, d.month);
+  if (st){
+    if (!d.reporter && st.reporter) d.reporter = st.reporter;
+    // 営業メンバーが登録されていれば、その顔ぶれで商談車輌の行を作る
+    if ((st.members || []).length) d.deals = st.members.map(m => ({staff:m, stock_nos:((d.deals.find(x => x.staff === m) || {}).stock_nos) || ''}));
+  }
+  if (!canAdmin() && window.ShimaAuth && ShimaAuth.user() && ShimaAuth.user().name) d.reporter = ShimaAuth.user().name;   // 報告者はログインした本人
+  if (!d.deals.length) d.deals = [{staff:'', stock_nos:''}];
+  draft = d; draftBase = '';
+  const pulled = shodanDeals.length ? pullAllDeals(true) : null;   // 商談車輌は毎回、商談ボードの最新を取り込む
+  setDirty(false); renderForm();
+  $('#editState').textContent = '新規' + (pulled ? `（商談車輌は商談ボードから ${pulled.people}人・${pulled.total}台を取り込み済み）` : (prev ? '（前回の商談車輌を引き継ぎ）' : ''));
+}
+function openReport(r){
+  draft = normReport(r); draftBase = r.updated_at || ''; setDirty(false); renderForm();
+  $('#editState').textContent = '編集中：' + jpDate(r.report_date) + ' ' + r.store;
+  switchTab('input');
+}
+function setDirty(v){ dirty = v; $('#saveBar').classList.toggle('on', document.querySelector('#tab-input.on') != null); $('#saveHint').textContent = v ? '未保存の変更があります' : '変更はありません'; }
+
+const inp = (k, val, o = {}) => `<input type="${o.type || 'text'}" data-k="${k}" ${o.n ? 'data-n inputmode="decimal"' : ''} value="${esc(val ?? '')}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} ${o.list ? `list="${o.list}"` : ''} ${o.style ? `style="${o.style}"` : ''}>`;
+const fld = (label, k, val, o = {}) => `<div class="f ${o.n ? 'n' : ''}"><label>${label}</label>${o.unit ? `<div class="unit-in">${inp(k, val, o)}<span>${o.unit}</span></div>` : inp(k, val, o)}</div>`;
+const staffNames = () => [...new Set([...draft.staff.map(s => s.name), ...draft.deals.map(d => d.staff), ...reports.flatMap(r => r.staff.map(s => s.name)), ...shodanReps()].filter(Boolean))];
+
+const roFld = (label, val) => `<div class="f"><label>${label}</label><div class="ro-val">${esc(val || '—')}</div></div>`;
+function renderForm(){
+  const d = draft;
+  const admin = canAdmin();
+  const st = getSetting(d.store, d.period, d.month);
+  const fixed = !admin && !!st;     // 一般の人は、店舗設定がある項目を入力しない
+  const names = staffNames();
+  const cands = staffCandidates(d);
+  const storeList = [...new Set([...stores(), '62:大阪-店舗型'])];
+  $('#formBody').innerHTML = `
+  <datalist id="dlStaff">${names.map(n => `<option value="${esc(n)}">`).join('')}${names.map(n => shortName(n)).filter((v, i, a) => a.indexOf(v) === i).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+  <datalist id="dlStore">${storeList.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+
+  <div class="form-sec"><h3>② 基本情報</h3><div class="f-grid">
+    ${fld('報告日', 'report_date', d.report_date, {type:'date'})}
+    ${fixed ? roFld('店舗', d.store) + roFld('期・月度', `${d.period || '—'}期 ${d.month || '—'}月度`) : `
+    ${fld('店舗', 'store', d.store, {list:'dlStore', ph:'62:大阪-店舗型'})}
+    ${fld('期', 'period', d.period, {unit:'期', ph:'47'})}
+    ${fld('月度', 'month', d.month, {unit:'月度', ph:'11'})}`}
+    ${fld('報告者', 'reporter', d.reporter)}
+  </div>${!admin && !st ? `<div class="check-line warn-line">${d.store ? `「${esc(d.store)}」` : '所属店舗'}の店舗設定がまだありません。目標・損益分岐点は管理者が「店舗設定」で登録します。それまでは下の欄に入力してください。</div>` : ''}</div>
+
+  <div class="form-sec"><h3>③ 粗利の目標と実績 <span class="muted">（万円）</span></h3>
+  ${fixed ? `<div class="fixed-box"><div class="muted">店舗設定（管理者が登録）${st.exact ? '' : '　<span class="neg">※今月度の設定がないため前月度の値</span>'}</div>
+    <div class="fixed-vals"><span>目標 <b>${fmt(st.gp_target_man)}万</b></span><span>損益分岐点 <b>${fmt(st.breakeven_man)}万</b></span><span>当月稼働日 <b>${fmt(st.month_days)}日</b></span>${st.sales_target_man != null ? `<span>売上目標 <b>${fmt(st.sales_target_man)}万</b></span>` : ''}${st.units_target != null ? `<span>台数目標 <b>${fmt(st.units_target)}台</b></span>` : ''}</div></div>` : `<div class="check-line" id="stHint" style="margin:-4px 0 8px"></div>`}
+  <div class="f-grid">
+    ${fixed ? '' : fld('目標', 'target_man', d.target_man, {n:1, unit:'万円', ph:'店舗設定'})}
+    ${fixed ? '' : fld('損益分岐点', 'breakeven_man', d.breakeven_man, {n:1, unit:'万円', ph:'店舗設定'})}
+    ${fld('実績（今月の累計）', 'actual_man', d.actual_man, {n:1, unit:'万円'})}
+    ${fixed ? '' : fld('当月稼働日', 'workdays.month_days', d.workdays.month_days, {n:1, unit:'日', ph:'店舗設定'})}
+    ${fld('稼働日（経過）', 'workdays.elapsed_days', d.workdays.elapsed_days, {n:1, unit:'日'})}
+    ${fld('残り稼働日', 'workdays.remaining_days', d.workdays.remaining_days, {n:1, unit:'日', ph:'自動'})}
+  </div>
+  <div class="grid g2" style="margin-top:10px">
+    <div class="f"><label>見込（1行に1件）</label><textarea data-k="prospects" rows="3">${esc(d.prospects)}</textarea></div>
+    <div class="f"><label>回収待ち（1行に1件）</label><textarea data-k="collect_wait" rows="3">${esc(d.collect_wait)}</textarea></div>
+  </div></div>
+
+  <div class="form-sec"><h3>④ 商談車輌 <button class="btn small" data-act="addDeal">＋ 担当者を追加</button> <button class="btn small" data-act="pullAll">全員分を商談ボードから取り込み直す</button></h3>
+    <p class="muted deal-hint">担当者を選ぶと、商談ボードでその人が担当している商談中の在庫番号を自動で入れます（入札会・移動は除く）。新規の日報では全員分を自動で取り込みます。</p>
+    ${d.deals.map((x, i) => `<div class="list-row deal-in">${staffSelect(i, x.staff, cands)}${inp(`deals.${i}.stock_nos`, x.stock_nos, {ph:'在庫番号を / 区切りで（例 7979/7792/7988）'})}<button class="btn small pull" data-act="pullDeal" data-i="${i}" title="商談ボードから取り込む">商談ボード</button><button class="x" data-act="delDeal" data-i="${i}" title="削除">×</button></div>`).join('')}
   </div>
 
-  ${yoyCard()}
+  <div class="form-sec"><h3>⑤ 問い合わせ件数</h3>
+    <div class="inq-grid">
+      <div></div><div class="h">当日</div><div class="h">累計</div>
+      ${INQ.map(([k, l]) => `<div class="sub">${l}</div><div>${inp('inq_today.' + k, d.inq_today[k], {n:1})}</div><div>${inp('inq_total.' + k, d.inq_total[k], {n:1})}</div>`).join('')}
+      <div class="sub">問合総数</div><div style="text-align:right;padding-right:8px" id="inqTodaySum"></div><div>${inp('inq_total.total', d.inq_total.total, {n:1, ph:'自動'})}</div>
+    </div>
+    <div class="check-line" id="inqHint"></div>
+    <div class="f-grid" style="margin-top:10px">
+      ${fld('店舗成約率', 'store_close_rate', d.store_close_rate, {n:1, unit:'%'})}
+      ${fld('営業成約率', 'sales_close_rate', d.sales_close_rate, {n:1, unit:'%'})}
+    </div>
+  </div>
 
-  <section class="card chart">
-    <h2>アシスト粗利の推移（前年同月から）</h2>
-    <div class="legend"><span><i style="background:var(--navy2)"></i>選択中の月</span><span><i style="background:var(--prev)"></i>前年同月</span><span><i style="background:var(--accent)"></i>目標 ${man(g.overallProfit)}万円</span><span>タップするとその月に切り替わります</span></div>
-    ${trendChart()}
-    ${trendList()}
-  </section>
+  <div class="form-sec"><h3>⑥ お客様の声 <button class="btn small" data-act="addVoice">＋ 追加</button></h3>
+    ${d.voices.length ? d.voices.map((v, i) => `<div class="list-row voice-in">${inp(`voices.${i}.staff`, v.staff, {list:'dlStaff', ph:'担当者'})}<textarea data-k="voices.${i}.text" rows="3" placeholder="お客様の声">${esc(v.text)}</textarea>${inp(`voices.${i}.customer`, v.customer, {ph:'お客様名（→の後）'})}<button class="x" data-act="delVoice" data-i="${i}">×</button></div>`).join('') : '<div class="empty">まだありません</div>'}
+  </div>
 
-  <section class="card">
-    <h2>メニュー別の成約項目数</h2>
-    <p class="note" style="margin:-6px 0 10px">右端は前年同月との差です。</p>
-    ${menuRows(o.menu, o.menuPrevYear)}
-  </section>`;
+  <div class="form-sec"><h3>⑦ 社員別進捗 <span class="muted">（千円）</span> <button class="btn small" data-act="addStaff">＋ 社員を追加</button> <button class="btn small" data-act="recalcTotal">TOTALを営業別から再計算</button></h3>
+    ${d.staff.length ? '' : '<div class="empty">Excelの進捗表キャプチャを取り込むと自動で入ります</div>'}
+    ${d.staff.map((s, i) => pgCard(`staff.${i}`, s, i)).join('')}
+    ${d.total ? pgCard('total', d.total, -1) : ''}
+    <div class="f-grid" style="margin-top:6px">
+      ${fld('販売台数（上部）', 'summary.units', d.summary.units, {n:1, unit:'台'})}
+      ${fld('売上（上部）', 'summary.sales_k', d.summary.sales_k, {n:1, unit:'千円'})}
+      ${fld('粗利（上部）', 'summary.gp_k', d.summary.gp_k, {n:1, unit:'千円'})}
+      ${fld('粗利率', 'summary.gp_rate', d.summary.gp_rate, {n:1, unit:'%'})}
+    </div>
+  </div>
+
+  <div class="form-sec"><h3>⑧ 販売実績明細 <button class="btn small" data-act="addSale">＋ 行を追加</button></h3>
+    ${d.sales_rows.length ? '' : '<div class="empty">Excelの販売明細キャプチャを取り込むと自動で入ります</div>'}
+    ${d.sales_rows.map((s, i) => `<div class="sr-card"><div class="row" style="margin-bottom:4px"><b>${i + 1}</b><span class="stock">${esc(s.stock_no || '')}</span><span class="grow"></span><button class="x" data-act="delSale" data-i="${i}">×</button></div><div class="sr-grid">
+      ${fld('在庫番号', `sales_rows.${i}.stock_no`, s.stock_no)}${fld('型式', `sales_rows.${i}.model`, s.model)}${fld('車台番号', `sales_rows.${i}.chassis_no`, s.chassis_no)}
+      ${fld('在庫店舗', `sales_rows.${i}.stock_store`, s.stock_store)}${fld('ランク', `sales_rows.${i}.rank`, s.rank)}${fld('在庫期間', `sales_rows.${i}.stock_months`, s.stock_months, {n:1})}
+      ${fld('仕入者', `sales_rows.${i}.buyer`, s.buyer)}${fld('仕入価格(円)', `sales_rows.${i}.cost`, s.cost, {n:1})}${fld('評価損', `sales_rows.${i}.valuation_loss`, s.valuation_loss, {n:1})}
+      ${fld('付加価値', `sales_rows.${i}.added_value`, s.added_value, {n:1})}${fld('諸経費', `sales_rows.${i}.expenses`, s.expenses, {n:1})}${fld('販売価格(円)', `sales_rows.${i}.price`, s.price, {n:1})}
+      ${fld('粗利(円)', `sales_rows.${i}.gross_profit`, s.gross_profit, {n:1})}${fld('販売担当', `sales_rows.${i}.sales_rep`, s.sales_rep, {list:'dlStaff'})}${fld('販売先', `sales_rows.${i}.destination`, s.destination)}
+    </div></div>`).join('')}
+    <div class="check-line" id="salesCheck"></div>
+  </div>
+  <div class="f"><label>メモ（任意）</label><textarea data-k="note" rows="2">${esc(d.note)}</textarea></div>`;
+  updateLive(); updateSettingHints();
 }
 
-function trendRange() {
-  const d = state.data, idx = d.months.indexOf(state.month);
-  return d.months.slice(Math.max(0, idx - 12), idx + 1);
-}
-const manInt = (v) => Math.round(v / 10000).toLocaleString('ja-JP');
-
-function trendChart() {
-  const d = state.data, list = trendRange(), py = shift(state.month, -12);
-  const goal = d.goals.overallProfit;
-  const vals = list.map(ym => d.overall[ym].profit);
-  const max = Math.max(goal, ...vals) * 1.15;
-  const W = 760, H = 280, top = 24, bottom = 48, left = 6;
-  const bw = (W - left * 2) / list.length;
-  const y = (v) => top + (H - top - bottom) * (1 - v / max);
-  const bars = list.map((ym, i) => {
-    const v = vals[i], x = left + i * bw + bw * 0.16, w = bw * 0.68;
-    const sel = ym === state.month, isPy = ym === py;
-    const fill = sel ? 'var(--navy2)' : isPy ? 'var(--prev)' : 'var(--bar)';
-    const mo = Number(ym.slice(5));
-    const showYear = i === 0 || mo === 1;
-    return `<g class="b" data-ym="${ym}" tabindex="0" role="button" aria-label="${ymLabel(ym)} ${man(v)}万円">
-      <rect x="${x}" y="${y(v)}" width="${w}" height="${H - bottom - y(v)}" rx="3" fill="${fill}"/>
-      <text x="${x + w / 2}" y="${y(v) - 6}" text-anchor="middle" font-size="13" fill="${sel || isPy ? 'var(--text)' : 'var(--muted)'}">${manInt(v)}</text>
-      <text x="${x + w / 2}" y="${H - 28}" text-anchor="middle" font-size="13" fill="${sel || isPy ? 'var(--text)' : 'var(--muted)'}">${mo}月</text>
-      ${showYear ? `<text x="${x + w / 2}" y="${H - 10}" text-anchor="middle" font-size="12" fill="var(--muted)">${ym.slice(0, 4)}年</text>` : ''}
-    </g>`;
-  }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="前年同月からのアシスト粗利（単位：万円）">
-    <line x1="0" x2="${W}" y1="${H - bottom}" y2="${H - bottom}" stroke="var(--line)"/>
-    <line x1="0" x2="${W}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
-    ${bars}
-  </svg>
-  <p class="note chart-unit" style="margin:6px 0 0">単位：万円</p>`;
+/* 日報フォームの空欄に、店舗設定の値を薄字で見せる */
+function updateSettingHints(){
+  const el = $('#stHint'); if (!el) return;
+  const st = getSetting(draft.store, draft.period, draft.month);
+  const ph = (k, v) => { const i = document.querySelector(`[data-k="${k}"]`); if (i) i.placeholder = v != null && v !== '' ? fmt(v) + '（店舗設定）' : '未設定'; };
+  ph('target_man', st && st.gp_target_man); ph('breakeven_man', st && st.breakeven_man); ph('workdays.month_days', st && st.month_days);
+  if (!draft.store){ el.textContent = ''; return; }
+  if (!st){ el.innerHTML = `「${esc(draft.store)}」の店舗設定がありません。` + (canAdmin() ? `<a href="#" onclick="openStoreTab();return false">店舗設定タブ</a>で目標・損益分岐点を登録しておくと、毎日入力しなくて済みます。` : ''); return; }
+  el.innerHTML = `店舗設定（${esc(st.period || '')}期${esc(st.month || '')}月度${st.exact ? '' : '・直近の設定を流用'}）：目標 ${fmt(st.gp_target_man)}万／損益分岐点 ${fmt(st.breakeven_man)}万／稼働日 ${fmt(st.month_days)}日。空欄の項目はこの値を使います。`;
 }
 
-// スマホ用：月ごとの横棒
-function trendList() {
-  const d = state.data, list = trendRange(), py = shift(state.month, -12);
-  const goal = d.goals.overallProfit;
-  const max = Math.max(goal, ...list.map(ym => d.overall[ym].profit)) * 1.05;
-  return `<div class="trend-list">${list.map(ym => {
-    const v = d.overall[ym].profit;
-    const cls = ym === state.month ? 'sel' : ym === py ? 'py' : '';
-    return `<button type="button" class="tl-row ${cls}" data-ym="${ym}">
-      <span>${ym.slice(2, 4)}年${Number(ym.slice(5))}月</span>
-      <span class="track"><i style="width:${v / max * 100}%"></i><b style="left:${goal / max * 100}%"></b></span>
-      <span class="n">${manInt(v)}万</span></button>`;
-  }).join('')}</div>`;
+function pgCard(base, s, i){
+  const rate = m => fmtPct(pct(s[m].actual, s[m].target), 1);
+  return `<div class="pg-card ${i < 0 ? 'total' : ''}"><div class="pg-head">${i < 0 ? '<b>TOTAL（取込値）</b>' : inp(base + '.name', s.name, {list:'dlStaff', ph:'社員名'})}<span class="grow"></span>${i >= 0 ? `<button class="x" data-act="delStaff" data-i="${i}">×</button>` : ''}</div>
+    <div class="pg-grid"><div></div>${FIELDS.map(([, l]) => `<div class="h">${l}</div>`).join('')}<div class="h rate">進捗率</div>
+    ${METRICS.map(([m, l]) => `<div class="sub">${l}</div>${FIELDS.map(([f]) => `<div>${inp(`${base}.${m}.${f}`, s[m][f], {n:1})}</div>`).join('')}<div class="rate" data-rate="${base}.${m}">${rate(m)}</div>`).join('')}
+    </div></div>`;
 }
 
-// 前年同月との比較表
-function yoyCard() {
-  const d = state.data, ym = state.month, py = shift(ym, -12);
-  const curO = d.overall[ym], prevO = d.overall[py];
-  const cur = metrics(curO), prev = prevO ? metrics(prevO) : null;
-  const prevProfit = prevO ? prevO.profit : curO.profitPrevYear;
-  const rows = [
-    ['アシスト粗利', cur.profit, prevProfit, 'money'],
-    ['商談数', cur.deals, prev && prev.deals, 'int'],
-    ['提案件数', cur.props, prev && prev.props, 'int'],
-    ['提案率', cur.propRate, prev && prev.propRate, 'rate'],
-    ['平均提案項目数', cur.itemsPer, prev && prev.itemsPer, 'dec'],
-    ['成約項目数', cur.success, prev && prev.success, 'int'],
-    ['成約率', cur.successRate, prev && prev.successRate, 'rate'],
-    ['平均粗利', cur.avgProfit, prev && prev.avgProfit, 'money']
-  ];
-  const f = {
-    money: v => man(v) + '万円', int: v => num(v), rate: v => pct(v), dec: v => num(v, 2)
+/* 累計の自動計算：同じ店舗・期・月度で直前の日報の累計＋当日。月度最初の日報なら当日の件数がそのまま累計 */
+function prevReportOf(d){
+  return reports.filter(r => r.store === d.store && String(r.period) === String(d.period) && String(r.month) === String(d.month) && r.report_date < d.report_date && r.id !== d.id)
+    .sort((a, b) => a.report_date < b.report_date ? 1 : -1)[0] || null;
+}
+function autoInqTotal(d){
+  const p = prevReportOf(d); const vals = {}; let total = 0, any = false;
+  INQ.forEach(([k]) => { const t = num(d.inq_today[k]), b = p ? num(p.inq_total[k]) : 0;
+    if (t == null && (b == null || !p)){ vals[k] = null; return; }
+    vals[k] = (b || 0) + (t || 0); total += vals[k]; any = true; });
+  vals.total = any ? total : null;
+  return {vals, prev:p};
+}
+function updateInqAuto(){
+  const hint = $('#inqHint'); if (!hint) return;
+  const {vals, prev} = autoInqTotal(draft);
+  INQ.concat([['total']]).forEach(([k]) => { const i = document.querySelector(`[data-k="inq_total.${k}"]`); if (i) i.placeholder = vals[k] != null ? '自動 ' + fmt(vals[k]) : '自動'; });
+  const manual = INQ.concat([['total']]).some(([k]) => num(draft.inq_total[k]) != null);
+  hint.innerHTML = (prev ? `累計は、前回（${shortDate(prev.report_date)}）の累計＋当日の件数で自動計算します。` : '今月度で最初の日報のため、当日の件数がそのまま累計になります。')
+    + '空欄のまま保存すると自動の値が入ります。' + (manual ? ` <button class="btn small" data-act="clearInqTotal">累計を自動計算に戻す</button>` : '');
+}
+function updateLive(){
+  updateInqAuto();
+  const d = draft;
+  const ts = INQ.reduce((s, [k]) => s + (num(d.inq_today[k]) || 0), 0);
+  const el = $('#inqTodaySum'); if (el) el.textContent = ts + '件';
+  const rows = d.sales_rows; const chk = $('#salesCheck');
+  if (chk){
+    if (rows.length){
+      const tp = rows.reduce((s, r) => s + (num(r.price) || 0), 0), tg = rows.reduce((s, r) => s + (num(r.gross_profit) || 0), 0);
+      const c = calc(d);
+      chk.innerHTML = `明細合計：${rows.length}台／販売価格 ${fmt(Math.round(tp / 1000))}千円／粗利 ${fmt(Math.round(tg / 1000))}千円（粗利率 ${fmtPct(pct(tg, tp))}）`
+        + (c.gpA != null ? `　｜　進捗表の粗利実績 ${fmt(c.gpA)}千円${Math.abs(c.gpA - tg / 1000) >= 1 ? `（差 ${fmt(Math.round(c.gpA - tg / 1000))}千円）` : '（一致）'}` : '');
+    } else chk.textContent = '';
+  }
+  document.querySelectorAll('[data-rate]').forEach(e => { const m = getPath(d, e.dataset.rate); e.textContent = m ? fmtPct(pct(m.actual, m.target), 1) : ''; });
+}
+
+/* 入力イベント（委譲） */
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.k || !t.closest('#formBody')) return;
+  let v = t.value; if (t.hasAttribute('data-n')) v = num(v);
+  if (t.tagName === 'SELECT' && v === '__other') return;   // 「一覧にない人」は change で処理
+  setPath(draft, t.dataset.k, v);
+  if (['store','period','month'].includes(t.dataset.k)) updateSettingHints();
+  if (t.dataset.k === 'workdays.month_days' || t.dataset.k === 'workdays.elapsed_days'){
+    const w = draft.workdays; const cfgSt = getSetting(draft.store, draft.period, draft.month) || {};
+    const md = w.month_days != null ? w.month_days : num(cfgSt.month_days);   // 当月稼働日は店舗設定の値でもよい
+    if (md != null && w.elapsed_days != null){ w.remaining_days = md - w.elapsed_days; const r = document.querySelector('[data-k="workdays.remaining_days"]'); if (r) r.value = w.remaining_days; }
+  }
+  setDirty(true); updateLive();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const i = Number(b.dataset.i); const d = draft;
+  const acts = {
+    addDeal: () => d.deals.push({staff:'', stock_nos:''}), delDeal: () => d.deals.splice(i, 1),
+    pullDeal: () => { if (!pullDeal(i, true)) throw 'skip'; },
+    pullAll: () => { if (!shodanDeals.length){ toast('商談ボードの商談を読み込めていません。「更新」を押してからお試しください', 4000); throw 'skip'; }
+      if (d.deals.some(x => x.stock_nos) && !confirm('今入っている在庫番号を、商談ボードの最新の内容に置き換えますか？')) throw 'skip';
+      pullAllDeals(false); },
+    clearInqTotal: () => { d.inq_total = {}; },
+    addVoice: () => d.voices.push({staff:'', text:'', customer:''}), delVoice: () => d.voices.splice(i, 1),
+    addStaff: () => d.staff.push(emptyStaff()), delStaff: () => { if (confirm('この社員の進捗を削除しますか？')) d.staff.splice(i, 1); },
+    recalcTotal: () => { d.total = sumStaff(d.staff); toast('営業別の合計でTOTALを更新しました'); },
+    addSale: () => d.sales_rows.push({}), delSale: () => { if (confirm((i + 1) + '行目を削除しますか？')) d.sales_rows.splice(i, 1); },
   };
-  const sign = (v) => v > 0 ? '+' : '';
-  const diffFmt = {
-    money: v => sign(v) + man(v) + '万円',
-    int: v => sign(v) + num(v),
-    rate: v => sign(v) + (Math.round(v * 1000) / 10).toFixed(1) + 'pt',
-    dec: v => sign(v) + num(v, 2)
-  };
-  const body = rows.map(([label, a, b, type]) => {
-    const has = a != null && b != null;
-    const dv = has ? a - b : null;
-    const ratio = has && type !== 'rate' && b ? pct(a / b) : '—';
-    const cls = dv > 0 ? 'up' : dv < 0 ? 'down' : '';
-    return `<tr><td>${label}</td><td>${a == null ? '—' : f[type](a)}</td><td>${b == null ? '—' : f[type](b)}</td>
-      <td class="${cls}">${has ? diffFmt[type](dv) : '—'}</td><td class="${cls}">${ratio}</td></tr>`;
-  }).join('');
-  return `<section class="card">
-    <h2>前年同月との比較</h2>
-    <table class="yoy">
-      <thead><tr><th></th><th>${ymShort(ym)}</th><th>${ymShort(py)}</th><th>差</th><th>前年比</th></tr></thead>
-      <tbody>${body}</tbody>
-    </table>
-    <p class="note" style="margin:8px 0 0">前年比は当月÷前年同月です。率の項目は差をポイント（pt）で表示しています。${prevO ? '' : '前年同月の月別集計が無いため、粗利以外は比較できません。'}</p>
-  </section>`;
+  if (acts[b.dataset.act]){ try { acts[b.dataset.act](); } catch(x){ if (x === 'skip') return; throw x; } setDirty(true); renderForm(); }
+});
+
+/* 担当者を選んだら商談ボードから在庫番号を取り込む */
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.closest('#formBody')) return;
+  const m = /^deals\.(\d+)\.staff$/.exec(t.dataset.k || ''); if (!m) return;
+  const i = Number(m[1]);
+  if (t.value === '__other'){
+    const name = (prompt('担当者名を入力してください（商談ボードの営業担当名と同じ表記だと在庫番号を取り込めます）') || '').trim();
+    draft.deals[i].staff = name; if (name) pullDeal(i, true); setDirty(true); renderForm(); return;
+  }
+  if (!draft.deals[i] || !draft.deals[i].staff) return;
+  if (pullDeal(i, true)){ setDirty(true); const el = document.querySelector(`[data-k="deals.${i}.stock_nos"]`); if (el) el.value = draft.deals[i].stock_nos; }
+});
+
+/* 保存・削除 */
+async function save(force){
+  const d = clone(draft);
+  if (!d.report_date || !d.store){ toast('報告日と店舗を入力してください'); return; }
+  d.deals = d.deals.filter(x => x.staff || x.stock_nos); d.voices = d.voices.filter(x => x.text);
+  d.staff = d.staff.filter(s => s.name);
+  // 累計の空欄は「前回の累計＋当日」で埋める
+  const auto = autoInqTotal(d).vals;
+  INQ.forEach(([k]) => { if (num(d.inq_total[k]) == null && auto[k] != null) d.inq_total[k] = auto[k]; });
+  if (num(d.inq_total.total) == null && INQ.some(([k]) => num(d.inq_total[k]) != null)) d.inq_total.total = INQ.reduce((a, [k]) => a + (num(d.inq_total[k]) || 0), 0);
+  if (d.actual_man == null){ const c = calc(d); if (c.gpA != null) d.actual_man = man(c.gpA); }
+  const newId = d.report_date + '_' + d.store;
+  const base = (draft.id && draft.id === newId) ? draftBase : ((reports.find(r => r.id === newId) || {}).updated_at || '');
+  if (!draft.id || draft.id !== newId){ const ex = reports.find(r => r.id === newId); if (ex && !force && !confirm(`${jpDate(d.report_date)}・${d.store} の日報はすでにあります。上書きしますか？`)) return; }
+  $('#btnSave').disabled = true;
+  try {
+    const j = await apiSave(d, base, force || (!draft.id && reports.some(r => r.id === newId)));
+    if (j.conflict){ if (confirm(j.error + '。\n自分の内容で上書きしますか？（キャンセルで中止）')) return save(true); return; }
+    if (!j.ok){ toast('保存できませんでした：' + j.error, 5000); return; }
+    saveUI({lastStore:d.store, dashStore:d.store});
+    draft.id = j.data.id; draftBase = j.data.updated_at; setDirty(false);
+    toast('保存しました');
+    await reload();
+    $('#dStore').value = d.store; fillSelectors(); $('#dDate').value = d.report_date; $('#lStore').value = d.store; fillSelectors(); $('#lDate').value = d.report_date;
+    renderDash(); renderLine(true);
+    $('#editState').textContent = '編集中：' + jpDate(d.report_date) + ' ' + d.store;
+  } catch(e){ toast('保存エラー：' + e.message, 5000); }
+  finally { $('#btnSave').disabled = false; }
+}
+async function del(){
+  if (!draft.id){ toast('まだ保存されていない日報です'); return; }
+  if (!confirm(jpDate(draft.report_date) + ' ' + draft.store + ' の日報を削除しますか？')) return;
+  const j = await apiDelete(draft.id); if (!j.ok){ toast('削除できませんでした：' + j.error); return; }
+  toast('削除しました'); startNew(); reload();
 }
 
-function menuRows(menu, prevMenu) {
-  menu = menu || {};
-  const known = state.data.menus || [];
-  const extra = [...Object.keys(menu), ...Object.keys(prevMenu || {})].filter(n => !known.includes(n));
-  const names = [...new Set([...known, ...extra])].filter(n => (menu[n] || 0) > 0 || (prevMenu && prevMenu[n] > 0));
-  if (!names.length) return '<p class="note">この月の成約はまだありません。</p>';
-  names.sort((a, b) => (menu[b] || 0) - (menu[a] || 0));
-  const total = names.reduce((s, n) => s + (menu[n] || 0), 0) || 1;
-  const max = Math.max(...names.map(n => menu[n] || 0)) || 1;
-  return names.map(n => {
-    const c = menu[n] || 0;
-    const dv = prevMenu ? c - (prevMenu[n] || 0) : null;
-    return `<div class="menu-row"><span>${esc(n)}</span><span class="track"><i style="width:${c / max * 100}%"></i></span>
-      <span class="n">${c}件 <span class="note">${Math.round(c / total * 100)}%</span></span>
-      <span class="d ${dv > 0 ? 'up' : dv < 0 ? 'down' : ''}">${dv == null ? '—' : (dv > 0 ? '+' : '') + dv}</span></div>`;
-  }).join('');
-}
-
-/* ---------- 成約メニュー（個人の値を店舗に集計） ---------- */
-function personOf(ym, name) { return (state.data.people[ym] || []).find(x => x.name === name); }
-function storeMenu(ym, store) {
-  const out = {};
-  (state.data.people[ym] || []).filter(p => p.store === store).forEach(p => {
-    Object.keys(p.menu || {}).forEach(n => { out[n] = (out[n] || 0) + (Number(p.menu[n]) || 0); });
+/* ---------- 画像・テキストの取り込み ---------- */
+let queue = [];
+function addFiles(files){
+  const imgs = [...files].filter(f => f.type.startsWith('image/')); if (imgs.length) toast('画像は自動読み取りに対応していません。PDFを使ってください', 4000);
+  [...files].filter(f => isPdf(f)).forEach(f => {
+    if (isPdf(f) && f.size > 20 * 1024 * 1024){ toast(f.name + ' は20MBを超えるため読み取れません'); return; }
+    queue.push({file:f, pdf:isPdf(f), url:isPdf(f) ? '' : URL.createObjectURL(f), st:'待機中', cls:''});
   });
+  renderQueue();
+}
+function renderQueue(){
+  $('#queue').innerHTML = queue.map(q => `<div class="qitem">${q.pdf ? `<div class="pdf-thumb"><b>PDF</b><span>${esc(q.file.name)}</span></div>` : `<img src="${q.url}" alt="">`}<div class="st ${q.cls}">${esc(q.st)}</div></div>`).join('');
+  $('#btnExtract').disabled = !queue.some(q => q.cls !== 'ok');
+}
+const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+const KIND_LABEL = {sales_detail:'販売明細', staff_progress:'社員別進捗', daily_report:'日報', unknown:'判別不可'};
+/* ============================================================
+   無料の読み取り：PDF（pdf.js）・日報テキスト（ブラウザ内で解析）
+   ============================================================ */
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+const NUM_RE = /^[-−▲△]?[\d,，]+(\.\d+)?[%％]?$/;
+const isNumTok = s => NUM_RE.test(String(s).replace(/\s/g, ''));
+const toNum = s => { let t = String(s).replace(/[,，\s%％]/g, ''); let neg = false; if (/^[-−▲△]/.test(t)){ neg = true; t = t.slice(1); } const n = Number(t); return isFinite(n) ? (neg ? -n : n) : null; };
+const RADICALS = {'⻑':'長','⻄':'西','⻘':'青','⻤':'鬼','⻭':'歯','⻝':'食','⻩':'黄','⻨':'麦','⻁':'虎','⻲':'亀','⻆':'角','⻑':'長','⻫':'斉','⻯':'竜','⻖':'阝','⺠':'民','⺟':'母','⺩':'王','⻌':'辶'};
+const normText = s => String(s).normalize('NFKC').replace(/[\u2E80-\u2EFF]/g, c => RADICALS[c] || c);
+const normName = s => String(s || '').replace(/[\s　]+/g, ' ').trim();
+let lastPdfDump = '';
+
+async function readPdfPages(file){
+  if (!window.pdfjsLib) throw new Error('PDF読み取りライブラリを読み込めませんでした（ネット接続を確認）');
+  const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+  const pages = [];
+  for (let p = 1; p <= pdf.numPages; p++){
+    const page = await pdf.getPage(p); const vp = page.getViewport({scale:1});
+    const tc = await page.getTextContent();
+    // 1つの文字片に複数セルの値が入っていることがあるため、空白で分割して位置を按分する
+    const raw = tc.items.filter(it => it.str && it.str.trim()).flatMap(it => {
+      const h = Math.hypot(it.transform[2], it.transform[3]) || it.height || 8;
+      const str = normText(it.str), x0 = it.transform[4], y = vp.height - it.transform[5];
+      const cw = it.width / Math.max(1, str.length);
+      const out = []; const re = /\S+/g; let m;
+      while ((m = re.exec(str))) out.push({s:m[0], x:x0 + m.index * cw, x2:x0 + (m.index + m[0].length) * cw, y, h});
+      return out;
+    });
+    pages.push(buildLines(raw));
+  }
+  return pages;
+}
+/* 文字片を行にまとめ、隣り合う細切れの片を結合する */
+function buildLines(items){
+  items.sort((a, b) => a.y - b.y || a.x - b.x);
+  const lines = [];
+  items.forEach(it => {
+    const ln = lines.find(l => Math.abs(l.y - it.y) < Math.min(l.h, it.h) * 0.45);
+    if (ln){ ln.items.push(it); } else lines.push({y:it.y, h:it.h, items:[it]});
+  });
+  lines.forEach(l => {
+    l.items.sort((a, b) => a.x - b.x);
+    const m = [];
+    l.items.forEach(it => { const p = m[m.length - 1];
+      if (p && it.x - p.x2 < it.h * 0.12 && !(isNumTok(p.s) && isNumTok(it.s) && it.x - p.x2 > 0.5)){ p.s += it.s; p.x2 = it.x2; }
+      else m.push(Object.assign({}, it)); });
+    l.items = m;
+  });
+  lines.sort((a, b) => a.y - b.y);
+  const all = lines.flatMap(l => l.items.map(it => Object.assign(it, {line:l})));
+  return {lines, items:all, text: lines.map(l => l.items.map(i => i.s).join(' ')).join('\n')};
+}
+const median = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+
+function parseHeaderInfo(text){
+  const h = {};
+  const pm = text.match(/(\d+)\s*期\s*(\d+)\s*月度/); if (pm){ h.period = pm[1]; h.month = pm[2]; }
+  const sm = text.match(/(\d+\s*[:：]\s*[^\s　]+)/); if (sm) h.store = sm[1].replace(/\s/g, '').replace('：', ':');
+  const dm = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/); if (dm) h.report_date = `${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`;
+  return h;
+}
+
+/* ---------- 販売実績明細 ---------- */
+const SALES_COLS = [
+  ['price', t => /販売価格/.test(t)], ['destination', t => /販売先/.test(t)], ['model', t => /販売車/.test(t)],
+  ['campaign_pt', t => /キャンペーン/.test(t)], ['stock_no', t => /在庫番号/.test(t)], ['stock_store', t => /在庫\s*店舗/.test(t)],
+  ['stock_months', t => /在庫\s*期間/.test(t)], ['rank', t => /ランク/.test(t)], ['buyer', t => /仕入者/.test(t)], ['cost', t => /仕入価格/.test(t)],
+  ['valuation_loss', t => /評価損/.test(t)], ['added_value', t => /付加価値/.test(t)], ['expenses', t => /諸経費/.test(t)],
+  ['gross_profit', t => /^粗利/.test(t)], ['sales_rep', t => /^販売$/.test(t)],
+];
+const HEADER_WORDS = new Set(['販売車','在庫番号','在庫番','号','在庫','店舗','ランク','ラン','ク','期間','仕入者','仕入','者','仕入価格','仕入価','格','税抜','評価損','評価','損','付加価値','付加価','付加','価値','値','諸経費','販売価格','販売価','粗利','販売','販売先','先','キャンペーン','キャンペ','ーン','ポイント','No','NO','No.']);
+const SALES_NUM = ['stock_months','cost','valuation_loss','added_value','expenses','price','gross_profit','campaign_pt'];
+function parseSales(pg){
+  const hCands = pg.items.filter(i => /販売車|仕入者|仕入価格|販売価格|在庫番/.test(i.s)).sort((a, b) => a.y - b.y);
+  if (!hCands.length) return null;
+  const hItem = hCands[0], hh = hItem.h;
+  // 見出し帯：見出しの語だけでできた行を上下に連続して集める（折り返した見出しにも対応）
+  const isHeaderLine = l => { const t = l.items.map(i => i.s.replace(/[()（）]/g, '')); const k = t.filter(w => HEADER_WORDS.has(w)).length; return k >= 1 && k / t.length >= 0.5; };
+  let top = pg.lines.indexOf(hItem.line), bot = top;
+  while (top > 0 && isHeaderLine(pg.lines[top - 1])) top--;
+  while (bot < pg.lines.length - 1 && isHeaderLine(pg.lines[bot + 1])) bot++;
+  const band = pg.lines.slice(top, bot + 1).flatMap(l => l.items);
+  const hy = pg.lines[bot].y;
+  const clusters = [];
+  band.slice().sort((a, b) => a.y - b.y).forEach(i => {
+    const cx = (i.x + i.x2) / 2;
+    const c = clusters.find(c => cx > c.x - hh * 0.6 && cx < c.x2 + hh * 0.6 && !(i.y - c.y < hh * 0.3));
+    if (c){ c.t += i.s; c.x = Math.min(c.x, i.x); c.x2 = Math.max(c.x2, i.x2); c.y = i.y; } else clusters.push({t:i.s, x:i.x, x2:i.x2, y:i.y});
+  });
+  const cols = [];
+  clusters.forEach(c => { const t = c.t.replace(/[（(]税抜[)）]/g, '').replace(/\s/g, '');
+    const def = SALES_COLS.find(([k, f]) => f(t) && !cols.some(x => x.k === k)); if (def) cols.push({k:def[0], cx:(c.x + c.x2) / 2}); });
+  if (cols.length < 6) return null;
+  cols.sort((a, b) => a.cx - b.cx);
+  // 数値は右寄せ・中央寄せのどちらでも「右端より左にある見出しのうち一番右」の列、文字は見出しの中心に一番近い列
+  const colOf = it => {
+    const cx = (it.x + it.x2) / 2;
+    const nearest = () => cols.reduce((b, k) => Math.abs(k.cx - cx) < Math.abs(b.cx - cx) ? k : b);
+    if (isNumTok(it.s)){ let c = null; cols.forEach(k => { if (k.cx < it.x2 + 0.5) c = k; });
+      if (c) return c; return /^\d{1,2}$/.test(it.s) ? null : nearest(); } // 左端の1〜2桁は行番号なので捨てる
+    return nearest();
+  };
+  const totalItem = pg.items.find(i => i.y > hy && /^(合計|合\s*計)$/.test(i.s));
+  const bottom = totalItem ? totalItem.y - totalItem.h * 0.6 : Infinity;
+  const body = pg.items.filter(i => i.y > hy + hh * 0.5 && i.y < bottom && !band.includes(i));
+  const stockCol = cols.find(c => c.k === 'stock_no');
+  const anchors = body.filter(i => colOf(i) === stockCol && /^[0-9A-Za-z]{3,7}$/.test(i.s)).sort((a, b) => a.y - b.y);
+  if (!anchors.length) return {rows:[]};
+  const gap = anchors.length > 1 ? median(anchors.slice(1).map((a, i) => a.y - anchors[i].y)) : hh * 3;
+  const rows = anchors.map(a => ({y:a.y, cells:{}}));
+  body.forEach(it => {
+    let best = null, bd = Infinity; rows.forEach(r => { const d = Math.abs(r.y - it.y); if (d < bd){ bd = d; best = r; } });
+    if (!best || bd > gap * 0.6) return;
+    const c = colOf(it); if (!c) return;
+    (best.cells[c.k] = best.cells[c.k] || []).push(it);
+  });
+  const out = rows.map((r, idx) => {
+    const o = {no: idx + 1};
+    cols.forEach(c => { const its = (r.cells[c.k] || []).sort((a, b) => a.y - b.y || a.x - b.x);
+      // 同じ行の片は空白でつなぎ、折り返しで次の行に回った片はそのままつなぐ
+      let t = its.map((i, j) => (j && Math.abs(i.y - its[j-1].y) < i.h * 0.5 ? ' ' : '') + i.s).join('').trim();
+      if (c.k === 'model'){ t = t.replace(/^\d{1,2}\s+/, ''); const m = t.match(/^(.*?)-\s*([0-9A-Za-z]+)$/) || t.match(/^(.*)-\s*([0-9A-Za-z]+)$/);
+        if (m){ o.model = m[1].trim(); o.chassis_no = m[2]; } else o.model = t; return; }
+      if (SALES_NUM.includes(c.k)) o[c.k] = t ? toNum(t.split(' ').pop()) : null;
+      else o[c.k] = normName(t.replace(/\s*[（(]\s*AA\s*[)）]/i, '(AA)'));
+    });
+    return o;
+  });
+  return {rows:out};
+}
+
+/* ---------- 社員別進捗 ---------- */
+const PG_KEYS = ['target','actual','lease','collect_wait','prospect','forecast'];
+function findLabel(pg, re, pick = 'top'){ const c = pg.items.filter(i => re.test(i.s.replace(/[@＠\s]/g, ''))); return pick === 'top' ? c.sort((a, b) => a.y - b.y)[0] : c; }
+function valueBelow(pg, lab){ if (!lab) return null;
+  const c = pg.items.filter(i => isNumTok(i.s) && i.y > lab.y + lab.h * 0.4 && i.y < lab.y + lab.h * 4 && i.x2 > lab.x - lab.h && i.x < lab.x2 + lab.h * 6)
+    .sort((a, b) => (a.y - b.y) || Math.abs(a.x - lab.x) - Math.abs(b.x - lab.x));
+  return c.length ? toNum(c[0].s) : null; }
+function valueRight(pg, lab){ if (!lab) return null;
+  const c = pg.items.filter(i => isNumTok(i.s) && Math.abs(i.y - lab.y) < lab.h * 0.6 && i.x > lab.x2 - 1).sort((a, b) => a.x - b.x);
+  return c.length ? toNum(c[0].s) : null; }
+function parseProgress(pg){
+  const staff = []; let total = null;
+  pg.lines.forEach(l => {
+    const nums = l.items.filter(i => isNumTok(i.s));
+    if (nums.length < 24) return;
+    const firstX = nums[0].x;
+    const nameItems = pg.items.filter(i => !isNumTok(i.s) && i.x2 <= firstX + 1 && Math.abs(i.y - l.y) < l.h * 0.8);
+    const name = normName(nameItems.map(i => i.s).join(' '));
+    if (!name || /修正目標/.test(name)) return;
+    const v = nums.slice(0, 24).map(i => toNum(i.s));
+    const m = off => { const o = {}; PG_KEYS.forEach((k, j) => o[k] = v[off + j]); return o; };
+    const rec = {name, units:m(0), sales:m(8), gp:m(16)};
+    if (/^TOTAL$/i.test(name.replace(/\s/g, '')) || /合計/.test(name)) total = rec; else staff.push(rec);
+  });
+  if (!staff.length && !total) return null;
+  const summary = {
+    units: valueBelow(pg, findLabel(pg, /^販売台数$/)), sales_k: valueBelow(pg, findLabel(pg, /^売上$/)), gp_k: valueBelow(pg, findLabel(pg, /^粗利$/)),
+    gp_rate: valueBelow(pg, findLabel(pg, /^粗利率$/)), per_unit_sales_k: valueBelow(pg, findLabel(pg, /^台当たり売上$/)), per_unit_gp_k: valueBelow(pg, findLabel(pg, /^台当たり粗利$/)),
+  };
+  // 上部サマリーが表の見出しと同じ行に誤って当たった場合は無効にする
+  Object.keys(summary).forEach(k => { if (summary[k] != null && summary[k] < 0) summary[k] = null; });
+  const workdays = {
+    month_days: valueRight(pg, findLabel(pg, /^当月稼働日$/)), remaining_days: valueRight(pg, findLabel(pg, /^残り稼働日$/)),
+    elapsed_days: valueRight(pg, findLabel(pg, /^稼働日$/)), planned_gp_k: valueRight(pg, findLabel(pg, /^予定粗利$/)),
+    daily_gp_target_k: valueRight(pg, findLabel(pg, /^1日あたりの粗利目標$/)),
+  };
+  return {staff, total, summary, workdays};
+}
+
+async function extractPdfLocal(file){
+  const pages = await readPdfPages(file);
+  const allText = pages.map(p => p.text).join('\n');
+  lastPdfDump = pages.map((p, i) => `--- ${i + 1}ページ ---\n${p.text}`).join('\n');
+  if (!allText.replace(/\s/g, '')) throw new Error('文字情報のないPDF（スキャン画像）です。ExcelからPDF保存したものを使ってください');
+  const x = {kinds:[], header:parseHeaderInfo(allText)};
+  pages.forEach(pg => {
+    if (/仕入/.test(pg.text) && /販売価格|販売車/.test(pg.text) && !x.kinds.includes('sales_detail')){
+      const s = parseSales(pg); if (s && s.rows.length){ x.kinds.push('sales_detail'); x.sales_rows = s.rows; }
+    }
+    if (/進捗率/.test(pg.text) && !x.kinds.includes('staff_progress')){
+      const p = parsePdfProgressSafe(pg); if (p){ x.kinds.push('staff_progress'); Object.assign(x, p); }
+    }
+  });
+  if (!x.kinds.length) throw new Error('販売明細・社員別進捗の表が見つかりませんでした（「解析テキスト」を確認してください）');
+  return x;
+}
+function parsePdfProgressSafe(pg){ try { return parseProgress(pg); } catch(e){ console.error(e); return null; } }
+
+/* ---------- LINE日報テキスト ---------- */
+// 「…」→お客様名 の並び。カギ括弧の外にある行は担当者名の見出しとみなす
+function parseVoices(block){
+  const out = []; let i = 0, staff = '';
+  for (;;){
+    const s = block.indexOf('「', i); if (s < 0) break;
+    const between = block.slice(i, s).split('\n').map(x => x.trim()).filter(x => x && !/^[→⇒]/.test(x));
+    if (between.length) staff = between[between.length - 1];
+    const e = block.indexOf('」', s);
+    const text = block.slice(s + 1, e < 0 ? undefined : e).replace(/\n/g, '').trim();
+    let j = e < 0 ? block.length : e + 1;
+    const m = block.slice(j).match(/^\s*[→⇒]\s*([^\n「]*)/);
+    let customer = ''; if (m){ customer = m[1].trim(); j += m[0].length; }
+    out.push({staff, text, customer}); i = j;
+  }
   return out;
 }
-function menuChips(menu, cls) {
-  const names = Object.keys(menu || {}).filter(n => menu[n] > 0).sort((a, b) => menu[b] - menu[a]);
-  return names.length ? `<div class="chips ${cls || ''}">${names.map(n => `<span>${esc(n)} ${menu[n]}</span>`).join('')}</div>` : '';
-}
-function menuCard(menu, prevMenu) {
-  return `<section class="card" style="margin-top:16px"><h2>メニュー別の成約項目数</h2>
-    <p class="note" style="margin:-6px 0 10px">右端は前年同月との差です。</p>
-    ${menuRows(menu, prevMenu)}</section>`;
-}
-
-/* ---------- 達成順位 ---------- */
-const RANK_ITEMS = [
-  ['商談件数', 'deals', num], ['提案件数', 'props', num], ['提案率', 'propRate', pct], ['提案項目数', 'items', num],
-  ['成約数', 'success', num], ['成約率', 'successRate', pct], ['買取提案数', 'buy', num]
-];
-// 目標が設定されている単位だけを達成率の高い順に並べる（同率は同順位）
-function rankList(units, k) {
-  const list = units.filter(u => u.t && u.t[k] > 0 && u.m[k] != null)
-    .map(u => Object.assign({}, u, { r: u.m[k] / u.t[k] }))
-    .sort((a, b) => b.r - a.r);
-  let prev = null, no = 0;
-  list.forEach((u, i) => { if (prev === null || u.r !== prev) no = i + 1; u.no = no; prev = u.r; });
-  return { list, none: units.length - list.length };
-}
-function rankRows(units, k, fmt, main) {
-  const { list, none } = rankList(units, k);
-  if (!list.length) return '<p class="rk-none">目標が設定されていません</p>';
-  return list.map(u => `<div class="rk-row ${u.no <= 3 ? 'top' + u.no : ''} ${u.type ? 'tap' : ''}" ${u.type ? tap(u.type, u.name) : ''}>
-      <span class="rk-no">${u.no}</span>
-      <span class="rk-nm">${esc(u.name)}${u.chip ? `<span class="chip">${esc(u.chip)}</span>` : ''}</span>
-      ${main ? `<span class="rk-bar">${progress(u.m[k], u.t[k])}<span class="rk-val">${fmt(u.m[k])}／${fmt(u.t[k])}</span></span>` : ''}
-      <span class="rk-rate ${u.r >= 1 ? 'ok' : 'ng'}">${pct(u.r)}${main ? '' : `<br><span class="rk-val">${fmt(u.m[k])}／${fmt(u.t[k])}</span>`}</span>
-    </div>`).join('') + (none ? `<p class="rk-none">目標なし ${none}件は順位の対象外</p>` : '');
-}
-function rankingSection(title, units) {
-  return `<section class="rp">
-    <div class="rp-title"><h2>${title}</h2></div>
-    <div style="padding:12px 16px">
-      <p class="note rk-intro">達成率（実績÷目標）の高い順です。粗利を先頭に、各項目の順位を並べています。</p>
-      <div class="rk-box rk-main"><h3>粗利 達成率<small>実績／目標（万円）</small></h3>${rankRows(units, 'profit', man, true)}</div>
-      <div class="rk-grid">${RANK_ITEMS.map(([l, k, f]) => `<div class="rk-box"><h3>${l}<small>達成率</small></h3>${rankRows(units, k, f, false)}</div>`).join('')}</div>
-    </div>
-  </section>`;
-}
-
-/* ---------- 店舗別 ---------- */
-function renderStores() {
-  const list = state.data.stores[state.month] || [];
-  if (!list.length) return emptyMonth();
-  return `<p class="note" style="margin:0 0 12px">目標は所属メンバーの個人目標の合計です。数値が赤いものは目標未達です。タイルを押すと店舗の個別成績が開きます。</p>
-  <div class="grid">${list.map(s => {
-    const m = metrics(s), t = targetMetrics(s.target);
-    return `<article class="unit tap" ${tap('store', s.store)}>
-      <div class="unit-head"><h3>${esc(s.store)}<span class="chip">${s.members}名</span></h3>
-        ${t ? `<span class="score">達成率 <b>${pct(m.profit / t.profit)}</b></span>` : ''}</div>
-      <div class="money"><span class="v">${man(m.profit)}万円</span>${t ? `<span class="t">目標 ${man(t.profit)}万円</span>` : '<span class="t">目標未設定</span>'}</div>
-      ${t ? progress(m.profit, t.profit) : '<div style="height:12px"></div>'}
-      <div class="cells">
-        ${cell('商談件数', m.deals, t && t.deals, num)}
-        ${cell('提案件数', m.props, t && t.props, num)}
-        ${cell('提案率', m.propRate, t && t.propRate, pct)}
-        ${cell('提案項目数', m.items, t && t.items, num)}
-        ${cell('成約項目数', m.success, t && t.success, num)}
-        ${cell('成約率', m.successRate, t && t.successRate, pct)}
-      </div>
-      ${menuChips(s.menu && Object.keys(s.menu).length ? s.menu : storeMenu(state.month, s.store), 'st-menu')}
-      <button type="button" class="link" data-store="${esc(s.store)}">メンバーを見る</button>
-    </article>`;
-  }).join('')}</div>`;
-}
-
-/* ---------- 個人 ---------- */
-function renderPeople() {
-  const all = visiblePeople(state.month);
-  if (!all.length) return emptyMonth();
-  const stores = [...new Set(all.map(p => p.store))];
-  let list = all.filter(p => !state.store || p.store === state.store).map(p => {
-    const m = metrics(p), t = targetMetrics(p.target);
-    return { p, m, t, sc: score(m, t), rate: t && t.profit ? m.profit / t.profit : -1 };
-  });
-  if (state.sort === 'profit') list.sort((a, b) => b.m.profit - a.m.profit);
-  if (state.sort === 'rate') list.sort((a, b) => b.rate - a.rate);
-  if (state.sort === 'score') list.sort((a, b) => (b.sc ?? -1) - (a.sc ?? -1));
-
-  return `<div class="filters">
-    <label>店舗 <select id="storeSel"><option value="">すべて</option>${stores.map(s => `<option ${s === state.store ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-    <label>並び順 <select id="sortSel">
-      ${[['store','店舗順'],['profit','粗利の多い順'],['rate','粗利達成率の高い順'],['score','スコアの高い順']].map(([v, l]) => `<option value="${v}" ${v === state.sort ? 'selected' : ''}>${l}</option>`).join('')}
-    </select></label>
-  </div>
-  <p class="note" style="margin:-4px 0 12px">スコアは目標を上回った項目に加点した15点満点の目安です（粗利4・商談3・提案件数2・提案率1・提案項目数1・成約項目数2・成約率2）。タイルを押すと個別成績が開きます。</p>
-  ${list.length ? '' : '<p class="msg">該当する担当者がいません。</p>'}
-  <div class="grid">${list.map(({p, m, t, sc}) => {
-    const menus = Object.keys(p.menu).sort((a, b) => p.menu[b] - p.menu[a]);
-    const open = state.open[p.name];
-    return `<article class="unit tap" ${tap('person', p.name)}>
-      <div class="unit-head"><h3>${esc(p.name)}<span class="chip">${esc(p.store)}</span></h3>
-        ${sc == null ? '<span class="score">目標未設定</span>' : `<span class="score">スコア <b>${sc}</b>／15</span>`}</div>
-      <div class="money"><span class="v">${man(m.profit)}万円</span>${t ? `<span class="t">目標 ${man(t.profit)}万円（${pct(m.profit / t.profit)}）</span>` : ''}</div>
-      ${t ? progress(m.profit, t.profit) : '<div style="height:12px"></div>'}
-      <div class="cells">
-        ${cell('商談件数', m.deals, t && t.deals, num)}
-        ${cell('提案件数', m.props, t && t.props, num)}
-        ${cell('提案率', m.propRate, t && t.propRate, pct)}
-        ${cell('提案項目数', m.items, t && t.items, num)}
-        ${cell('成約項目数', m.success, t && t.success, num)}
-        ${cell('成約率', m.successRate, t && t.successRate, pct)}
-        ${cell('買取提案数', m.buy, t && t.buy, num)}
-      </div>
-      ${menus.length ? `<div class="chips">${menus.map(n => `<span>${esc(n)} ${p.menu[n]}</span>`).join('')}</div>` : ''}
-      <button type="button" class="link" data-person="${esc(p.name)}" aria-expanded="${!!open}">${open ? '推移を閉じる' : '直近6か月の推移を見る'}</button>
-      ${open ? historyTable(p.name) : ''}
-    </article>`;
-  }).join('')}</div>`;
-}
-
-function historyTable(name) {
-  const d = state.data, idx = d.months.indexOf(state.month);
-  const rows = d.months.slice(Math.max(0, idx - 5), idx + 1).reverse().map(ym => {
-    const p = (d.people[ym] || []).find(x => x.name === name);
-    if (!p) return `<tr><td>${ymLabel(ym)}</td><td colspan="4">データなし</td></tr>`;
-    const m = metrics(p);
-    return `<tr><td>${ymLabel(ym)}</td><td>${man(m.profit)}万</td><td>${num(m.deals)}</td><td>${pct(m.propRate)}</td><td>${pct(m.successRate)}</td></tr>`;
-  }).join('');
-  return `<table class="hist"><thead><tr><th>月</th><th>粗利</th><th>商談</th><th>提案率</th><th>成約率</th></tr></thead><tbody>${rows}</tbody></table>`;
-}
-
-/* ---------- 成績表 ---------- */
-const RP_COLS = [['商談件数', 'deals'], ['提案件数', 'props'], ['提案項目数', 'items'], ['成約数', 'success'], ['買取提案数', 'buy']];
-
-// 目標が設定され、その月に活動がある担当者だけを成績表の対象にする
-const hasInput = p => p.deals1 + p.deals2 + p.props1 + p.items1 + p.items2 + p.success + p.buy > 0 || p.profit !== 0;
-// 個人タイルに出す担当者：目標があり、入力数値もある人。目標が1件も無い月は入力がある人をすべて出す
-function visiblePeople(ym) {
-  const list = (state.data.people[ym] || []).filter(hasInput);
-  return list.some(p => p.target) ? list.filter(p => p.target) : list;
-}
-function reportPeople(ym) {
-  return (state.data.people[ym] || []).filter(p => p.target &&
-    (p.deals1 + p.deals2 + p.props1 + p.items1 + p.items2 + p.success + p.buy > 0 || p.profit !== 0));
-}
-function aggregate(list) {
-  const s = { deals1: 0, props1: 0, items1: 0, deals2: 0, items2: 0, success: 0, profit: 0, buy: 0 };
-  const t = { profit: 0, deals: 0, props: 0, items: 0, success: 0, buy: 0 };
-  list.forEach(p => {
-    Object.keys(s).forEach(k => s[k] += p[k] || 0);
-    Object.keys(t).forEach(k => t[k] += p.target[k] || 0);
-  });
-  return { m: metrics(s), t };
-}
-function reportHead(first) {
-  return `<div class="rp-head"><span>${first}</span><span>粗利（実績／目標）</span>${RP_COLS.map(([l]) => `<span>${l}</span>`).join('')}</div>`;
-}
-function reportRow(title, chip, m, t, comment, extra, type) {
-  return `<article class="rp-row ${extra || ''} ${type ? 'tap' : ''}" ${type ? tap(type, title) : ''}>
-    <div class="rp-name"><b>${esc(title)}</b>${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</div>
-    <div class="rp-cell rp-profit ${status(m.profit, t.profit)}"><span class="k">粗利</span><span class="v">${man(m.profit)}<small>／${man(t.profit)}万円</small></span><span class="r">達成率 ${t.profit ? pct(m.profit / t.profit) : '—'}</span></div>
-    ${RP_COLS.map(([l, k]) => `<div class="rp-cell ${status(m[k], t[k])}"><span class="k">${l}</span><span class="v">${num(m[k])}<small>／${num(t[k])}</small></span></div>`).join('')}
-    <div class="rp-fb">${comment ? esc(comment) : '<span class="note">フィードバックはまだありません</span>'}</div>
-  </article>`;
-}
-
-function renderReport() {
-  const ym = state.month;
-  const list = reportPeople(ym);
-  if (!list.length) {
-    return `<div class="msg"><b>${ymLabel(ym)}の成績表はありません</b>目標設定シートにこの月の目標が登録されると表示されます。</div>`;
+function parseReportText(text){
+  const lines = text.replace(/\r/g, '').split('\n');
+  const r = {deals:[], voices:[], inquiries_today:{}, inquiries_total:{}, prospects:[], collect_wait:[]};
+  const INQ_MAP = [[/^フリーダイ[ヤア]ル/, 'freedial'], [/^一般固定/, 'landline'], [/^携帯/, 'mobile'], [/^LINE|^ライン/i, 'line_mail'], [/^来店/, 'visit']];
+  const val = s => { const m = String(s).match(/[-−]?[\d,，]+(\.\d+)?/); return m ? toNum(m[0]) : null; };
+  let sec = '', inqTarget = 'today'; const voiceLines = [];
+  for (let raw of lines){
+    const ln = raw.trim(); if (!ln) continue;
+    if (/^[-ー─━=＝]{4,}$/.test(ln)){ sec = ''; continue; }
+    let m;
+    if ((m = ln.match(/^目標\s*[:：]\s*(.+)$/))){ r.target_man = val(m[1]); continue; }
+    if ((m = ln.match(/^損益分岐点\s*[:：]\s*(.+)$/))){ r.breakeven_man = val(m[1]); continue; }
+    if ((m = ln.match(/^実績\s*[:：]\s*(.+)$/))){ r.actual_man = val(m[1]); continue; }
+    if (/^[・･]?\s*見込/.test(ln) && !/見込み?\s*\d/.test(ln)){ sec = 'prospects'; continue; }
+    if (/^[・･]?\s*回収待ち/.test(ln)){ sec = 'collect_wait'; continue; }
+    if (/^[・･]?\s*商談車[輌両]/.test(ln)){ sec = 'deals'; continue; }
+    if (/^[・･]?\s*問い?合わ?せ件数/.test(ln)){ sec = 'inq'; inqTarget = 'today'; continue; }
+    if (/^[●○◆・]?\s*お客様の声/.test(ln)){ sec = 'voices'; continue; }
+    if (sec === 'prospects' || sec === 'collect_wait'){ r[sec].push(ln.replace(/^[・･]\s*/, '')); continue; }
+    if (sec === 'deals'){ m = ln.match(/^(\S+?)[\s　]+(.*)$/) || [null, ln, ''];
+      r.deals.push({staff:m[1], stock_nos: String(m[2] || '').split(/[\/／,、\s]+/).filter(Boolean)}); continue; }
+    if (sec === 'inq'){
+      if (/^累計/.test(ln)){ inqTarget = 'total'; continue; }
+      if (/^問合総数|^問い合わせ総数/.test(ln)){ r.inquiries_total.total = val(ln); continue; }
+      if (/^店舗成約率/.test(ln)){ r.store_close_rate = val(ln); continue; }
+      if (/^営業成約率/.test(ln)){ r.sales_close_rate = val(ln); continue; }
+      const hit = INQ_MAP.find(([re]) => re.test(ln));
+      if (hit){ (inqTarget === 'today' ? r.inquiries_today : r.inquiries_total)[hit[1]] = val(ln.replace(/^LINE[・･]?メール/i, '')); }
+      continue;
+    }
+    if (sec === 'voices'){ voiceLines.push(ln); continue; }
   }
-  const fb = (state.data.feedback || {})[ym] || { overall: '', stores: {}, people: {} };
-  const stores = [...new Set(list.map(p => p.store))];
-  const storeRows = stores.map(st => {
-    const members = list.filter(p => p.store === st);
-    const { m, t } = aggregate(members);
-    return reportRow(st, members.length + '名', m, t, fb.stores[st], '', 'store');
-  }).join('');
-  const all = aggregate(list);
-  const ppl = list.filter(p => !state.rpStore || p.store === state.rpStore);
-
-  return `<p class="note" style="margin:0 0 12px">${ymLabel(ym)}の成績です。各項目は「実績／目標」で、緑は目標達成、赤は未達です。成績表の対象は、目標が設定されていてこの月に活動があった担当者です。行を押すと個別成績が開きます。</p>
-  <section class="rp">
-    <div class="rp-title"><h2>店舗別成績表</h2></div>
-    ${reportHead('店舗')}
-    ${storeRows}
-    ${reportRow('全体', list.length + '名', all.m, all.t, fb.overall, 'total')}
-  </section>
-  <section class="rp">
-    <div class="rp-title"><h2>個人別成績表</h2>
-      <select id="rpStoreSel" aria-label="店舗で絞り込む"><option value="">すべての店舗</option>${stores.map(s => `<option ${s === state.rpStore ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
-    </div>
-    ${reportHead('担当者')}
-    ${ppl.map(p => reportRow(p.name, p.store, metrics(p), p.target, fb.people[p.name], '', 'person')).join('')}
-  </section>
-  ${rankingSection('店舗別 達成順位', stores.map(st => {
-    const members = list.filter(p => p.store === st);
-    const a = aggregate(members);
-    return { name: st, chip: members.length + '名', m: a.m, t: targetMetrics(a.t), type: 'store' };
-  }))}
-  ${rankingSection('個人別 達成順位', list.map(p => ({ name: p.name, chip: p.store, m: metrics(p), t: targetMetrics(p.target), type: 'person' })))}`;
+  r.voices = parseVoices(voiceLines.join('\n'));
+  const found = r.target_man != null || r.actual_man != null || r.deals.length || r.voices.length || Object.keys(r.inquiries_total).length;
+  if (!found) throw new Error('日報の形式として読み取れる項目がありませんでした');
+  return {kinds:['daily_report'], daily_report:r};
 }
 
-/* ---------- 個別成績ページ ---------- */
-const tap = (type, key) => `data-open="${type}" data-key="${esc(key)}" tabindex="0" role="button" aria-label="${esc(key)}の個別成績を開く"`;
-const link = (type, key) => `<button type="button" class="nm" data-open="${type}" data-key="${esc(key)}">${esc(key)}</button>`;
-const AXES = [
-  ['粗利', 'profit', v => man(v) + '万'], ['商談件数', 'deals', num], ['提案件数', 'props', num],
-  ['提案率', 'propRate', pct], ['提案項目数', 'items', num], ['成約数', 'success', num],
-  ['成約率', 'successRate', pct], ['買取提案数', 'buy', num]
-];
-
-function openDetail(type, key) {
-  state.detail = { type, key };
-  window.history.pushState({ d: state.detail }, '');
-  render();
-  window.scrollTo({ top: 0 });
+const kindsOf = x => { const k = (x.kinds && x.kinds.length ? x.kinds : [x.kind]).filter(v => v && v !== 'unknown');
+  // kinds の書き漏れに備えて、中身がある帳票も拾う
+  if (x.sales_rows && x.sales_rows.length && !k.includes('sales_detail')) k.push('sales_detail');
+  if (x.staff && x.staff.length && !k.includes('staff_progress')) k.push('staff_progress');
+  return [...new Set(k)]; };
+function mergeExtraction(x){
+  const d = draft, h = x.header || {};
+  // 新規の日報ならPDFの見出し（期・月度・店舗・日付）を優先し、既存の日報なら空欄だけ埋める
+  const put = (k, v) => { if (v && (!d.id || !d[k])) d[k] = v; };
+  put('period', h.period && String(h.period).replace(/期/g, ''));
+  put('month', h.month && String(h.month).replace(/月度?/g, ''));
+  const fixedSt = !canAdmin() && getSetting(d.store, d.period, d.month);   // 一般の人は店舗設定の値を使う
+  if (!fixedSt) put('store', h.store);
+  if (h.report_date && !d.id) d.report_date = h.report_date;
+  const msgs = [];
+  kindsOf(x).forEach(kind => {
+    if (kind === 'sales_detail'){
+      d.sales_rows = (x.sales_rows || []).map(s => Object.assign({}, s)); msgs.push(`販売明細 ${d.sales_rows.length}台`);
+    } else if (kind === 'staff_progress'){
+      d.summary = Object.assign({}, d.summary, x.summary || {});
+      d.staff = (x.staff || []).filter(s => s.name).map(normStaff);
+      d.total = x.total ? normStaff(Object.assign({name:'TOTAL'}, x.total)) : sumStaff(d.staff);
+      const w = x.workdays || {}; ['month_days','elapsed_days','remaining_days','planned_gp_k','daily_gp_target_k'].forEach(k => { if (w[k] != null && !(fixedSt && k === 'month_days')) d.workdays[k] = w[k]; });
+      if (d.total && d.total.gp.target != null && d.target_man == null && !fixedSt) d.target_man = man(d.total.gp.target);
+      const ga = first(d.total && d.total.gp.actual, d.summary.gp_k); if (ga != null) d.actual_man = man(ga);
+      msgs.push(`社員別進捗 ${d.staff.length}名`);
+    } else if (kind === 'daily_report'){
+      const r = x.daily_report || {};
+      const keepFixed = !canAdmin() && getSetting(d.store, d.period, d.month);   // 一般の人は店舗設定の目標・損益分岐点を使う
+      ['target_man','breakeven_man','actual_man','store_close_rate','sales_close_rate'].forEach(k => { if (r[k] != null && !(keepFixed && (k === 'target_man' || k === 'breakeven_man'))) d[k] = r[k]; });
+      if (r.prospects && r.prospects.length) d.prospects = r.prospects.join('\n');
+      if (r.collect_wait && r.collect_wait.length) d.collect_wait = r.collect_wait.join('\n');
+      if (r.deals && r.deals.length) d.deals = r.deals.map(z => ({staff:z.staff || '', stock_nos:(z.stock_nos || []).join('/')}));
+      if (r.inquiries_today) d.inq_today = Object.assign({}, r.inquiries_today);
+      if (r.inquiries_total) d.inq_total = Object.assign({}, r.inquiries_total);
+      if (r.voices && r.voices.length) d.voices = r.voices.map(v => ({staff:v.staff || '', text:v.text || '', customer:v.customer || ''}));
+      msgs.push('日報');
+    }
+  });
+  return msgs.join('・');
 }
-function closeDetail() {
-  if (window.history.state && window.history.state.d) window.history.back();
-  else { state.detail = null; render(); }
-}
-
-function detailData() {
-  const { type, key } = state.detail, ym = state.month;
-  const fb = (state.data.feedback || {})[ym] || { overall: '', stores: {}, people: {} };
-  if (type === 'person') {
-    const p = (state.data.people[ym] || []).find(x => x.name === key);
-    if (!p) return null;
-    return { title: p.name, chip: p.store, store: p.store, m: metrics(p), t: targetMetrics(p.target), comment: fb.people[key] };
+async function runExtract(){
+  const btn = $('#btnExtract'); btn.disabled = true; const done = [];
+  for (const q of queue){
+    if (q.cls === 'ok') continue;
+    q.st = '読み取り中…'; q.cls = ''; renderQueue(); btn.disabled = true;
+    try {
+      if (!q.pdf) throw new Error('画像は自動読み取りできません（PDFを使ってください）');
+      const x = await extractPdfLocal(q.file);
+      const m = mergeExtraction(x); const ok = kindsOf(x).length > 0;
+      q.st = ok ? '反映：' + m : '帳票を判別できませんでした'; q.cls = ok ? 'ok' : 'err'; if (ok) done.push(m);
+    } catch(e){ q.st = 'エラー：' + e.message; q.cls = 'err'; }
+    renderQueue();
   }
-  const all = visiblePeople(ym).filter(p => p.store === key);
-  if (!all.length) return null;
-  const scored = reportPeople(ym).filter(p => p.store === key);
-  const base = scored.length ? scored : all;
-  let m, t = null;
-  if (scored.length) { const a = aggregate(scored); m = a.m; t = targetMetrics(a.t); }
-  else m = metrics(base.reduce((s, p) => { ['deals1','props1','items1','deals2','items2','success','profit','buy'].forEach(k => s[k] += p[k] || 0); return s; },
-    { deals1: 0, props1: 0, items1: 0, deals2: 0, items2: 0, success: 0, profit: 0, buy: 0 }));
-  return { title: key, chip: base.length + '名', m, t, comment: fb.stores[key], members: all };
+  $('#btnDump').style.display = lastPdfDump ? '' : 'none';
+  if (done.length){ setDirty(true); renderForm(); toast(done.join('／') + ' を反映しました。内容を確認して保存してください', 4500); }
+}
+async function runExtractText(){
+  const t = $('#pasteText').value.trim(); if (!t){ toast('テキストを貼り付けてください'); return; }
+  const b = $('#btnExtractText'); b.disabled = true; b.textContent = '読み取り中…';
+  try { const x = parseReportText(t); const m = mergeExtraction(x); setDirty(true); renderForm(); toast(m + ' を反映しました'); }
+  catch(e){ toast(e.message, 5000); }
+  finally { b.disabled = false; b.textContent = 'テキストを読み取って反映'; }
 }
 
-function radar(m, t) {
-  const axes = AXES.filter(([, k]) => t && t[k] > 0 && m[k] != null);
-  if (axes.length < 3) return '<p class="note">目標が設定されている項目が少ないため、レーダーチャートを表示できません。</p>';
-  const sm = window.innerWidth <= 640;  // スマホは縮小表示されるので文字を大きめに
-  const S = 2, W = 560, H = sm ? 500 : 470, cx = W / 2, cy = sm ? 252 : 238, R = sm ? 140 : 165, n = axes.length;
-  const fs1 = sm ? 24 : 14, fs2 = sm ? 22 : 13, lh = sm ? 26 : 17;
-  const ang = i => -Math.PI / 2 + i * 2 * Math.PI / n;
-  const pt = (i, f) => [cx + Math.cos(ang(i)) * R * f, cy + Math.sin(ang(i)) * R * f];
-  const poly = f => axes.map((_, i) => pt(i, f).map(v => v.toFixed(1)).join(',')).join(' ');
-  const rings = [0.5, 1, 1.5, 2].map(r => `<polygon points="${poly(r / S)}" fill="none" stroke="${r === 1 ? 'var(--accent)' : 'var(--line)'}" stroke-width="${r === 1 ? 2.5 : 1}" ${r === 1 ? 'stroke-dasharray="7 5"' : ''}/>`).join('');
-  const spokes = axes.map((_, i) => { const [x, y] = pt(i, 1); return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`; }).join('');
-  const ratios = axes.map(([, k]) => m[k] / t[k]);
-  const actual = axes.map((_, i) => pt(i, Math.min(ratios[i], S) / S).map(v => v.toFixed(1)).join(',')).join(' ');
-  const dots = ratios.map((r, i) => { const [x, y] = pt(i, Math.min(r, S) / S); return `<circle cx="${x}" cy="${y}" r="${sm ? 7 : 5}" fill="${r >= 1 ? 'var(--ok)' : 'var(--ng)'}" stroke="#fff" stroke-width="2"/>`; }).join('');
-  const labels = axes.map(([l], i) => {
-    const [x, y] = pt(i, sm ? 1.17 : 1.15), c = Math.cos(ang(i)), sn = Math.sin(ang(i));
-    const anchor = c > 0.3 ? 'start' : c < -0.3 ? 'end' : 'middle';
-    const y0 = sn < -0.9 ? y - lh + 2 : sn > 0.9 ? y + fs1 * 0.6 : y - 4;
-    const r = ratios[i];
-    return `<text x="${x}" y="${y0}" text-anchor="${anchor}" font-size="${fs1}" fill="var(--text)">${l}</text>
-      <text x="${x}" y="${y0 + lh}" text-anchor="${anchor}" font-size="${fs2}" fill="${r >= 1 ? 'var(--ok)' : 'var(--ng)'}">${pct(r)}${r > S ? (sm ? '↑' : '（枠外）') : ''}</text>`;
-  }).join('');
-  const ringLbl = [1, 2].map(r => `<text x="${cx + 5}" y="${cy - R * r / S - 4}" font-size="${sm ? 18 : 11}" fill="${r === 1 ? 'var(--accent)' : 'var(--muted)'}">${r * 100}%</text>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="目標に対する達成率のレーダーチャート。${axes.map(([l], i) => l + ' ' + pct(ratios[i])).join('、')}">
-    ${rings}${spokes}
-    <polygon points="${actual}" fill="rgba(45,91,140,.18)" stroke="var(--navy2)" stroke-width="2.5" stroke-linejoin="round"/>
-    ${dots}${ringLbl}${labels}
-  </svg>
-  <div class="legend" style="justify-content:center;margin:6px 0 0"><span><i style="background:var(--accent)"></i>目標（100%）</span><span><i style="background:var(--navy2)"></i>実績</span><span>外枠は200%</span></div>`;
-}
-
-function gapList(m, t) {
-  if (!t) return '<p class="note">この月は目標が設定されていません。</p>';
-  const rows = AXES.map(([l, k, f]) => {
-    if (!(t[k] > 0)) return `<div class="gap-row"><span>${l}</span><span class="note">目標なし</span><span class="val">${f(m[k])}</span><span class="pc">—</span></div>`;
-    const d = m[k] / t[k] - 1, w = Math.min(Math.abs(d), 1) * 50, cls = d >= 0 ? 'ok' : 'ng';
-    return { d, l, html: `<div class="gap-row"><span>${l}</span>
-      <span class="gap-track" role="img" aria-label="${l} 目標比 ${d >= 0 ? '+' : ''}${Math.round(d * 100)}%"><i class="${cls}" style="left:${d >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span>
-      <span class="val">${f(m[k])}／${f(t[k])}</span><span class="pc ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${Math.round(d * 100)}%</span></div>` };
-  });
-  const scored = rows.filter(r => typeof r === 'object');
-  const okN = scored.filter(r => r.d >= 0).length;
-  const worst = scored.slice().sort((a, b) => a.d - b.d)[0];
-  return `<div class="gap-sum">
-      <div><span class="lbl">目標を達成した項目</span><strong>${okN}／${scored.length}</strong></div>
-      <div><span class="lbl">最も乖離が大きい項目</span><strong class="${worst && worst.d < 0 ? 'down' : ''}">${worst && worst.d < 0 ? worst.l + '（' + Math.round(worst.d * 100) + '%）' : 'なし'}</strong></div>
-    </div>
-    <div class="gap-scale"><span></span><span><span>−100%</span><span>目標</span><span>+100%</span></span><span></span><span></span></div>
-    ${rows.map(r => typeof r === 'object' ? r.html : r).join('')}`;
-}
-
-function detailMenu() {
-  const { type, key } = state.detail, ym = state.month, py = shift(ym, -12);
-  if (type === 'person') {
-    const p = personOf(ym, key), pp = personOf(py, key);
-    return menuCard(p ? p.menu : {}, pp ? pp.menu : null);
+/* ============================================================
+   LINE報告
+   ============================================================ */
+function lineReport(){ return findReport($('#lStore').value, $('#lDate').value); }
+function buildLineText(r, withSummary){
+  const c = calc(r); const L = [];
+  const pad = (s, n) => { let w = 0; for (const ch of s) w += /[ -~]/.test(ch) ? 1 : 2; return s + ' '.repeat(Math.max(1, n - w)); };
+  L.push(`【日報】${r.period ? r.period + '期' : ''}${r.month ? r.month + '月度' : ''} ${r.store}`);
+  L.push(jpDate(r.report_date));
+  if (withSummary && c.gpT != null){
+    L.push('━━━━━━━━━━━━');
+    L.push(`粗利進捗　${fmtPct(c.gpPct)}（${c.status[1]}）`);
+    if (c.plan != null && c.gpA != null) L.push(`計画比　　${signMan(c.gpA - c.plan)}（稼働${c.el}/${c.md}日）`);
+    if (c.gpF != null) L.push(`見通し　　${fmtMan(c.gpF)}`);
+    if (c.need != null && c.gpA < c.gpT) L.push(`残り${c.rem}日で1日あたり ${fmtMan(c.need)} 必要`);
+    if (c.unitsA != null) L.push(`販売 ${fmt(c.unitsA)}台／売上 ${fmtMan(c.salesA)}／粗利率 ${fmtPct(c.gpRate)}`);
+    L.push('━━━━━━━━━━━━');
   }
-  const hasPrev = (state.data.people[py] || []).some(p => p.store === key);
-  return menuCard(storeMenu(ym, key), hasPrev ? storeMenu(py, key) : null);
+  L.push(`目標：　　　${c.gpT != null ? fmt(man(c.gpT)) + '万' : ''}`);
+  L.push(`損益分岐点：${c.be != null ? fmt(man(c.be)) + '万' : ''}`);
+  L.push(`実績：　　　${c.gpA != null ? fmt(man(c.gpA)) + '万' : ''}`);
+  L.push('・見込'); splitLines(r.prospects).forEach(x => L.push('　' + x));
+  L.push('・回収待ち'); splitLines(r.collect_wait).forEach(x => L.push('　' + x));
+  const sep = '-------------------------';
+  L.push(sep); L.push('・商談車輌');
+  (r.deals || []).filter(d => d.staff || d.stock_nos).forEach(d => L.push(pad(d.staff || '', 8) + splitNos(d.stock_nos).join('/')));
+  L.push(sep); L.push('・問い合わせ件数');
+  INQ.forEach(([k, l]) => L.push(pad(l, 16) + fmt(num(r.inq_today[k]) || 0) + '件'));
+  L.push('累計');
+  INQ.forEach(([k, l]) => L.push(pad(l, 16) + fmt(num(r.inq_total[k]) || 0) + '件'));
+  const tot = first(num(r.inq_total.total), INQ.reduce((s, [k]) => s + (num(r.inq_total[k]) || 0), 0));
+  L.push(pad('問合総数', 16) + fmt(tot) + '件');
+  L.push(pad('店舗成約率', 16) + fmtPct(num(r.store_close_rate)));
+  L.push(pad('営業成約率', 16) + fmtPct(num(r.sales_close_rate)));
+  L.push(sep); L.push('●お客様の声');
+  let lastStaff = null;
+  (r.voices || []).filter(v => v.text).forEach(v => { if (v.staff && v.staff !== lastStaff) L.push(v.staff); lastStaff = v.staff || lastStaff; L.push(`「${v.text}」`); if (v.customer) L.push('→' + v.customer); });
+  return L.join('\n');
 }
 
-// 店舗ページ用：メンバーごとの成約メニュー一覧
-function memberMenuCard(members) {
-  const tot = {};
-  members.forEach(p => Object.keys(p.menu || {}).forEach(n => { tot[n] = (tot[n] || 0) + (Number(p.menu[n]) || 0); }));
-  const known = state.data.menus || [];
-  const cols = [...new Set([...known, ...Object.keys(tot)])].filter(n => tot[n] > 0).sort((a, b) => tot[b] - tot[a]);
-  const sum = p => cols.reduce((s, n) => s + (Number((p.menu || {})[n]) || 0), 0);
-  const rows = members.slice().sort((a, b) => sum(b) - sum(a));
-  const grand = cols.reduce((s, n) => s + tot[n], 0);
-  const head = '<section class="card" style="margin-top:16px"><h2>メンバー別の成約メニュー</h2>';
-  if (!cols.length) return head + '<p class="note">この月の成約はまだありません。</p></section>';
-  const cellv = v => v ? `<td>${v}</td>` : '<td class="z">0</td>';
-  const table = `<div class="mm-wrap"><table class="mm"><thead><tr><th>担当者</th>${cols.map(n => `<th>${esc(n)}</th>`).join('')}<th class="sum">合計</th></tr></thead><tbody>
-    ${rows.map(p => `<tr><td>${link('person', p.name)}</td>${cols.map(n => cellv(Number((p.menu || {})[n]) || 0)).join('')}<td class="sum">${sum(p)}</td></tr>`).join('')}
-    <tr class="total"><td>店舗合計</td>${cols.map(n => `<td>${tot[n]}</td>`).join('')}<td class="sum">${grand}</td></tr>
-  </tbody></table></div>`;
-  const list = `<div class="mm-list">${rows.map(p => `<div class="mm-item"><div class="h">${link('person', p.name)}<span>計 ${sum(p)}件</span></div>
-      ${menuChips(p.menu) || '<p class="note" style="margin:4px 0 0">成約なし</p>'}</div>`).join('')}
-    <div class="mm-item"><div class="h"><b>店舗合計</b><span>計 ${grand}件</span></div>${menuChips(tot)}</div></div>`;
-  return head + '<p class="note" style="margin:-6px 0 10px">担当者を押すと個人の成績が開きます。</p>' + table + list + '</section>';
+function capSummaryHTML(r){
+  const c = calc(r);
+  return `<div class="cap"><div class="ttl"><b>${esc(r.period ? r.period + '期' : '')}${esc(r.month ? r.month + '月度' : '')}　${esc(r.store)}</b><span>${jpDate(r.report_date)} 時点</span></div>
+    <div class="row" style="margin-bottom:4px"><span class="badge ${c.status[0]}">${statusIcon(c.status[0])} ${esc(c.status[1])}</span>${c.el != null ? `<span class="muted">稼働 ${c.el}/${c.md}日（残り${c.rem}日）</span>` : ''}</div>
+    ${heroHTML(c)}
+    <div style="margin-top:14px">${kpiHTML(c)}</div>
+    ${(r.staff || []).some(s => s.name) ? `<div style="margin-top:16px"><h3>営業別 粗利進捗</h3>${staffHTML(r)}</div>` : ''}
+    <div class="foot"><span>問合せ累計 ${fmt(first(num(r.inq_total.total), INQ.reduce((s, [k]) => s + (num(r.inq_total[k]) || 0), 0)))}件／店舗成約率 ${fmtPct(num(r.store_close_rate))}</span><span>単位：万円</span></div></div>`;
 }
-
-function renderDetail() {
-  const d = detailData(), back = '<button type="button" class="dt-back" data-back>‹ 一覧に戻る</button>';
-  if (!d) return `${back}<div class="msg"><b>${ymLabel(state.month)}の${esc(state.detail.key)}のデータはありません</b>月を切り替えてください。</div>`;
-  const { m, t } = d;
-  const sc = state.detail.type === 'person' ? score(m, t) : null;
-  return `${back}
-  <section class="card">
-    <div class="dt-head">
-      <div><div class="lbl">${ymLabel(state.month)}の${state.detail.type === 'person' ? '個人' : '店舗'}成績</div>
-        <h2>${esc(d.title)}<span class="chip">${esc(d.chip)}</span></h2>
-        ${sc != null ? `<span class="score">スコア <b>${sc}</b>／15</span>` : ''}</div>
-      <div class="dt-money"><div class="lbl">アシスト粗利</div>
-        <div class="v">${man(m.profit)}<small>${t ? '／' + man(t.profit) + '万円' : '万円'}</small></div>
-        ${t ? `<div class="r ${m.profit >= t.profit ? 'up' : 'down'}">達成率 ${pct(m.profit / t.profit)}</div>` : ''}</div>
-    </div>
-  </section>
-  <div class="dt-grid">
-    <section class="card radar"><h2>目標に対する達成率</h2>${radar(m, t)}</section>
-    <section class="card"><h2>KPIとの乖離</h2>${gapList(m, t)}</section>
-  </div>
-  ${detailMenu()}
-  ${d.members ? memberMenuCard(d.members) : ''}
-  <section class="card fb-card" style="margin-top:16px"><h2>フィードバック</h2>
-    ${d.comment ? `<p>${esc(d.comment)}</p>` : '<p class="note">この月のフィードバックはまだありません。</p>'}</section>
-  ${d.members ? `<section class="card"><h2>メンバー</h2>${d.members.map(p => {
-      const pm = metrics(p);
-      return `<button type="button" class="mem" data-open="person" data-key="${esc(p.name)}"><span>${esc(p.name)}</span>
-        <span class="n">${man(pm.profit)}万円</span><span class="n ${p.target ? (pm.profit >= p.target.profit ? 'up' : 'down') : ''}">${p.target && p.target.profit ? pct(pm.profit / p.target.profit) : '—'}</span></button>`;
-    }).join('')}</section>` : ''}`;
+function capSalesHTML(r){
+  return `<div class="cap"><div class="ttl"><b>販売実績明細　${esc(r.store)}</b><span>${jpDate(r.report_date)} 時点</span></div>${salesHTML(r, true)}<div class="foot"><span></span><span>単位：万円</span></div></div>`;
 }
-
-function emptyMonth() {
-  return `<div class="msg"><b>${ymLabel(state.month)}のデータはまだありません</b>月別集計シートに入力されると表示されます。</div>`;
+const caps = {};
+async function renderCaptures(r){
+  const list = $('#capList');
+  if (!r){ list.innerHTML = '<div class="empty">日報がありません</div>'; return; }
+  const defs = [['summary', '① 進捗サマリー', capSummaryHTML(r)]];
+  if ((r.sales_rows || []).length) defs.push(['sales', '② 販売実績明細', capSalesHTML(r)]);
+  list.innerHTML = defs.map(([k, l]) => `<div style="margin-bottom:16px"><div class="row" style="margin-bottom:6px"><b>${l}</b><span class="grow"></span>
+    <button class="btn small line" data-cap="copy" data-k="${k}">画像をコピー</button><button class="btn small" data-cap="save" data-k="${k}">保存</button><button class="btn small" data-cap="share" data-k="${k}">共有</button></div>
+    <div class="cap-preview" id="prev-${k}"><div class="empty" style="padding:20px">画像を作成中…</div></div></div>`).join('');
+  if (typeof html2canvas === 'undefined'){ defs.forEach(([k]) => $('#prev-' + k).innerHTML = '<div class="empty" style="padding:20px">画像作成ライブラリを読み込めませんでした（ネット接続を確認）</div>'); return; }
+  for (const [k, , html] of defs){
+    const stage = $('#capStage'); stage.innerHTML = html;
+    try { const canvas = await html2canvas(stage.firstElementChild, {scale:2, backgroundColor:'#ffffff', logging:false});
+      caps[k] = {canvas, name:`${r.report_date}_${r.store.replace(/[^\w　-鿿-]/g, '')}_${k}.png`};
+      $('#prev-' + k).innerHTML = `<img src="${canvas.toDataURL('image/png')}" alt="${k}">`;
+    } catch(e){ $('#prev-' + k).innerHTML = '<div class="empty" style="padding:20px">画像を作れませんでした：' + esc(e.message) + '</div>'; }
+    stage.innerHTML = '';
+  }
 }
-
-/* ---------- 画面制御 ---------- */
-function render() {
-  const d = state.data;
-  $('#monthSel').value = state.month;
-  const i = d.months.indexOf(state.month);
-  $('#prev').disabled = i <= 0;
-  $('#next').disabled = i >= d.months.length - 1;
-  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
-  const views = { overall: renderOverall, stores: renderStores, people: renderPeople, report: renderReport };
-  $('#view').innerHTML = state.detail ? renderDetail() : views[state.tab]();
-}
-
-function setMonth(ym) {
-  if (!state.data.months.includes(ym)) return;
-  state.month = ym;
-  render();
-}
-
-function bind() {
-  let wasSm = window.innerWidth <= 640;
-  window.addEventListener('resize', () => { const sm = window.innerWidth <= 640; if (sm !== wasSm) { wasSm = sm; if (state.detail) render(); } });
-  window.addEventListener('popstate', e => { state.detail = (e.state && e.state.d) || null; render(); });
-  $('#monthSel').addEventListener('change', e => setMonth(e.target.value));
-  $('#prev').addEventListener('click', () => setMonth(shift(state.month, -1)));
-  $('#next').addEventListener('click', () => setMonth(shift(state.month, 1)));
-  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
-    state.tab = b.dataset.tab; state.detail = null; render(); window.scrollTo({top: 0});
-  }));
-  $('#view').addEventListener('click', e => {
-    if (e.target.closest('[data-back]')) return closeDetail();
-    const bar = e.target.closest('.b, .tl-row');
-    if (bar) return setMonth(bar.dataset.ym);
-    // タイル内のボタンはタイルより先に判定する
-    const st = e.target.closest('[data-store]');
-    if (st) { state.store = st.dataset.store; state.tab = 'people'; render(); window.scrollTo({top: 0}); return; }
-    const pe = e.target.closest('[data-person]');
-    if (pe) { state.open[pe.dataset.person] = !state.open[pe.dataset.person]; render(); return; }
-    if (e.target.closest('.hist')) return;
-    const op = e.target.closest('[data-open]');
-    if (op) return openDetail(op.dataset.open, op.dataset.key);
-  });
-  $('#view').addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    const bar = e.target.closest('.b');
-    if (bar) { e.preventDefault(); return setMonth(bar.dataset.ym); }
-    if (e.target.matches('[data-open][tabindex]')) { e.preventDefault(); openDetail(e.target.dataset.open, e.target.dataset.key); }
-  });
-  $('#view').addEventListener('change', e => {
-    if (e.target.id === 'storeSel') { state.store = e.target.value; render(); }
-    if (e.target.id === 'sortSel') { state.sort = e.target.value; render(); }
-    if (e.target.id === 'rpStoreSel') { state.rpStore = e.target.value; render(); }
-  });
-}
-
-async function load() {
+const toBlob = canvas => new Promise(res => canvas.toBlob(res, 'image/png'));
+async function capAction(act, k){
+  const cp = caps[k]; if (!cp){ toast('画像の作成が終わるまでお待ちください'); return; }
   try {
-    const res = await fetch(GAS_API_URL);
-    const body = await res.json();
-    if (!body.ok) throw new Error(body.error || '集計に失敗しました');
-    start(body.data);
-  } catch (err) {
-    $('#view').innerHTML = `<div class="msg"><b>データを読み込めませんでした</b>
-      ${esc(err.message)}<br>GAS_API_URL が正しいか、GASのデプロイで「アクセスできるユーザー」が「全員」になっているか確認してください。</div>`;
-  }
+    if (act === 'copy'){
+      if (!navigator.clipboard || !window.ClipboardItem) throw new Error('このブラウザは画像のコピーに未対応です。「保存」か「共有」を使ってください');
+      await navigator.clipboard.write([new ClipboardItem({'image/png': toBlob(cp.canvas)})]);
+      toast('画像をコピーしました。LINEのトークに貼り付けてください');
+    } else if (act === 'save'){
+      const a = document.createElement('a'); a.href = cp.canvas.toDataURL('image/png'); a.download = cp.name; a.click();
+    } else {
+      const file = new File([await toBlob(cp.canvas)], cp.name, {type:'image/png'});
+      if (navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file]});
+      else throw new Error('この端末は共有に未対応です。「保存」してからLINEで送ってください');
+    }
+  } catch(e){ if (e.name !== 'AbortError') toast(e.message, 4500); }
+}
+function renderLine(regen = true){
+  const r = lineReport();
+  if (regen) $('#lineText').value = r ? buildLineText(r, $('#optSummary').checked) : '';
+  if (document.querySelector('#tab-line.on')) renderCaptures(r);
 }
 
-function start(data) {
-  state.data = data;
-  if (!data.months.length) {
-    $('#view').innerHTML = '<div class="msg"><b>表示できる月がありません</b>月別集計シートにデータを入力してください。</div>';
-    return;
-  }
-  $('#monthSel').innerHTML = data.months.slice().reverse().map(ym => `<option value="${ym}">${ymLabel(ym)}</option>`).join('');
-  state.month = data.months[data.months.length - 1];
-  $('#updated').textContent = '集計日時 ' + data.updatedAt;
-  bind();
-  render();
+/* ============================================================
+   店舗設定タブ
+   ============================================================ */
+const ST_FIELDS = [['store','店舗',{list:'dlStore2', ph:'62:大阪-店舗型'}],['period','期',{unit:'期', ph:'47'}],['month','月度',{unit:'月度', ph:'11'}],
+  ['gp_target_man','粗利目標',{n:1, unit:'万円'}],['breakeven_man','損益分岐点',{n:1, unit:'万円'}],['sales_target_man','売上目標',{n:1, unit:'万円'}],
+  ['units_target','販売台数目標',{n:1, unit:'台'}],['month_days','当月稼働日',{n:1, unit:'日'}],['reporter','報告者（既定）',{}]];
+let stEditing = null;
+function renderStoreForm(st){
+  st = st || {};
+  const storeList = [...new Set([...stores(), ...storeSettings.map(x => x.store), '62:大阪-店舗型'])];
+  $('#stForm').innerHTML = `<datalist id="dlStore2">${storeList.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` +
+    ST_FIELDS.map(([k, l, o]) => `<div class="f ${o.n ? 'n' : ''}"><label>${l}</label>${o.unit ? `<div class="unit-in">` : ''}<input type="text" id="st_${k}" ${o.n ? 'inputmode="decimal"' : ''} ${o.list ? `list="${o.list}"` : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} value="${esc(st[k] ?? '')}" ${o.n ? 'style="text-align:right"' : ''}>${o.unit ? `<span>${o.unit}</span></div>` : ''}</div>`).join('');
+  $('#stMembers').value = (st.members || []).join('\n');
+  renderMemberHelp();
+  $('#btnStDel').style.display = st.key ? '' : 'none';
+  $('#stFormTitle').textContent = st.key ? `設定を編集（${st.store} ${st.period || ''}期${st.month || ''}月度）` : '設定を登録';
+  stEditing = st.key || null;
 }
+function renderStoreList(){
+  const box = $('#stList'); if (!box) return;
+  if (!storeSettings.length){ box.innerHTML = '<div class="empty">まだありません</div>'; return; }
+  const list = storeSettings.slice().sort((a, b) => a.store < b.store ? -1 : a.store > b.store ? 1 : monthOrder(b) - monthOrder(a));
+  box.innerHTML = `<table class="tbl"><thead><tr><th>店舗・月度</th><th class="n">粗利目標</th><th class="n">損益分岐点</th><th class="n">稼働日</th><th></th></tr></thead><tbody>` +
+    list.map(x => `<tr><td>${esc(x.store)}<div class="muted">${esc(x.period || '')}期${esc(x.month || '')}月度${x.members && x.members.length ? '　' + x.members.length + '名' : ''}</div></td>
+      <td class="n">${fmt(x.gp_target_man)}万</td><td class="n">${fmt(x.breakeven_man)}万</td><td class="n">${fmt(x.month_days)}日</td>
+      <td><button class="btn small" data-st-edit="${esc(x.key)}">編集</button> <button class="btn small" data-st-copy="${esc(x.key)}" title="翌月度の設定として複製">翌月へ複製</button></td></tr>`).join('') + '</tbody></table>';
+}
+function openStoreTab(){ switchTab('stores'); const st = getSetting(draft.store, draft.period, draft.month); renderStoreForm(st && st.exact ? st : {store:draft.store, period:draft.period, month:draft.month, members:st ? st.members : []}); }
+/* 営業メンバー欄の下に、商談ボードの担当者名を出す（この店舗で商談を持つ人を先頭に） */
+function renderMemberHelp(){
+  const box = $('#stMemberHelp'); if (!box) return;
+  const store = ($('#st_store') && $('#st_store').value.trim()) || '';
+  const here = [...new Set(shodanDeals.filter(x => x.store && store && store.indexOf(x.store) >= 0).map(x => x.rep))];
+  const all = shodanReps().filter(r => !here.includes(r)).sort((a, b) => a.localeCompare(b, 'ja'));
+  box.innerHTML = !shodanDeals.length ? '' : `商談ボードの担当者名：${here.length ? `<b>${here.map(esc).join('・')}</b>（この店舗の商談あり）　` : ''}${all.map(esc).join('・')}`
+    + (here.length ? ` <button class="btn small" type="button" id="btnStFill">この店舗の担当者を入れる</button>` : '');
+  const b = $('#btnStFill'); if (b) b.onclick = () => { $('#stMembers').value = here.join('\n'); };
+}
+async function saveStoreSetting(){
+  if (!canAdmin()){ toast('店舗設定は管理者だけが変更できます'); return; }
+  const st = {};
+  ST_FIELDS.forEach(([k, , o]) => { const v = $('#st_' + k).value.trim(); st[k] = o.n ? num(v) : v; });
+  st.period = String(st.period || '').replace(/期/g, ''); st.month = String(st.month || '').replace(/月度?/g, '');
+  st.members = $('#stMembers').value.split(/\n/).map(x => x.trim()).filter(Boolean);
+  if (!st.store || !st.month){ toast('店舗と月度は必須です'); return; }
+  const newKey = stKey(st.store, st.period, st.month);
+  if (newKey !== stEditing && storeSettings.some(x => x.key === newKey) && !confirm('同じ店舗・月度の設定があります。上書きしますか？')) return;
+  $('#btnStSave').disabled = true;
+  try {
+    const j = await apiSaveStore(st); if (!j.ok){ toast('保存できませんでした：' + (j.error || ''), 5000); return; }
+    if (stEditing && stEditing !== newKey) await apiDeleteStore(stEditing);
+    toast('店舗設定を保存しました'); await reload(); renderStoreForm(storeSettings.find(x => x.key === newKey));
+  } catch(e){ toast('保存エラー：' + e.message, 5000); }
+  finally { $('#btnStSave').disabled = false; }
+}
+$('#btnStSave').onclick = saveStoreSetting;
+document.addEventListener('input', e => { if (e.target && e.target.id === 'st_store') renderMemberHelp(); });
+$('#btnStNew').onclick = () => renderStoreForm({});
+$('#btnStDel').onclick = async () => { if (!stEditing || !confirm('この設定を削除しますか？')) return; const j = await apiDeleteStore(stEditing); if (!j.ok){ toast('削除できませんでした'); return; } toast('削除しました'); await reload(); renderStoreForm({}); };
+document.addEventListener('click', e => {
+  const ed = e.target.closest('[data-st-edit]'); if (ed){ renderStoreForm(storeSettings.find(x => x.key === ed.dataset.stEdit)); window.scrollTo(0, 0); return; }
+  const cp = e.target.closest('[data-st-copy]');
+  if (cp){ const src = storeSettings.find(x => x.key === cp.dataset.stCopy); if (!src) return;
+    let p = Number(src.period) || '', m = (Number(src.month) || 0) + 1; if (m > 12) m = 1;
+    renderStoreForm(Object.assign(clone(src), {key:'', period:String(p), month:String(m)})); stEditing = null;
+    toast('翌月度の設定として複製しました。期・目標を確認して保存してください', 4000); window.scrollTo(0, 0); }
+});
 
-if (window.__VC_DATA__) start(window.__VC_DATA__); else load();
+/* ============================================================
+   イベント
+   ============================================================ */
+function switchTab(t){
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
+  $('#saveBar').classList.toggle('on', t === 'input');
+  if (t === 'line') renderLine(false);
+  if (t === 'stores' && !$('#st_store')) renderStoreForm({});
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+$('#btnReload').onclick = reload;
+$('#dStore').onchange = () => { saveUI({dashStore:$('#dStore').value}); $('#dDate').value = ''; fillSelectors(); renderDash(); };
+$('#dDate').onchange = renderDash;
+$('#lStore').onchange = () => { $('#lDate').value = ''; fillSelectors(); renderLine(); };
+$('#lDate').onchange = () => renderLine();
+$('#optSummary').onchange = () => renderLine();
+$('#btnRegen').onclick = () => renderLine();
+$('#btnEditThis').onclick = () => { const r = findReport($('#dStore').value, $('#dDate').value); if (r) openReport(r); };
+$('#iLoad').onchange = e => { const r = reports.find(x => x.id === e.target.value); if (r){ if (dirty && !confirm('未保存の変更を破棄して呼び出しますか？')) return; openReport(r); } e.target.value = ''; };
+$('#btnNew').onclick = () => { if (dirty && !confirm('未保存の変更を破棄して新規作成しますか？')) return; startNew(); };
+$('#btnSave').onclick = () => save(false);
+$('#btnDelete').onclick = del;
+$('#btnCopyText').onclick = async () => { try { await navigator.clipboard.writeText($('#lineText').value); toast('テキストをコピーしました'); } catch(e){ $('#lineText').select(); document.execCommand('copy'); toast('テキストをコピーしました'); } };
+$('#btnShareText').onclick = async () => { const t = $('#lineText').value;
+  if (navigator.share){ try { await navigator.share({text:t}); } catch(e){} }
+  else window.open('https://line.me/R/share?text=' + encodeURIComponent(t), '_blank'); };
+document.addEventListener('click', e => { const b = e.target.closest('[data-cap]'); if (b) capAction(b.dataset.cap, b.dataset.k); });
+const drop = $('#drop');
+drop.onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+document.addEventListener('paste', e => { if (!document.querySelector('#tab-input.on')) return; const fs = [...(e.clipboardData || {}).files || []].filter(f => isPdf(f)); if (fs.length){ e.preventDefault(); addFiles(fs); toast('PDFを追加しました'); } });
+$('#btnExtract').onclick = runExtract;
+$('#btnClearQueue').onclick = () => { queue = []; renderQueue(); };
+$('#btnExtractText').onclick = runExtractText;
+$('#btnDump').onclick = async () => { try { await navigator.clipboard.writeText(lastPdfDump); toast('PDFから取り出した文字をコピーしました。うまく読めない時はこれを開発者に送ってください', 4000); } catch(e){ toast('コピーできませんでした'); } };
+window.addEventListener('beforeunload', e => { if (dirty){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- デモ用サンプル（添付キャプチャの内容） ---------- */
+function sampleReports(){
+  const M = (t, a, l, c, p, f) => ({target:t, actual:a, lease:l, collect_wait:c, prospect:p, forecast:f});
+  const base = {
+    store:'62:大阪-店舗型', period:'47', month:'11', reporter:'', target_man:1350, breakeven_man:1260,
+    prospects:'', collect_wait:'',
+    deals:[{staff:'村上', stock_nos:'7979/7792/7988'}, {staff:'加藤', stock_nos:''}, {staff:'鈴木', stock_nos:''}, {staff:'斎藤', stock_nos:'7945/7949/7952/E723/E822'}, {staff:'石川', stock_nos:'1299/1305/7986'}],
+    store_close_rate:12.9, sales_close_rate:12.9,
+  };
+  const final = Object.assign(clone(base), {
+    report_date:'2026-11-24', actual_man:911,
+    inq_today:{freedial:2, landline:0, mobile:3, line_mail:0, visit:0},
+    inq_total:{freedial:18, landline:2, mobile:17, line_mail:11, visit:6, total:54},
+    voices:[
+      {staff:'', text:'サッカーで使うんやけど、バンがいいよね？トラックのこと全然わからなくて。用途にあった車を見つけて見積りしてくれたら嬉しい。', customer:'鍵谷様'},
+      {staff:'', text:'ようやくいいお付き合いができそうな案件です。低床４軸を４台。なんとか程度のいいものを紹介してくれませんか？未使用もありです。今日中に見積もりできれば嬉しいです。', customer:'PMGロジスティクス様'},
+      {staff:'石川', text:'フォワードのウイングいいなと思ってるんですよ。明日返事していいですか？オイルはにじみだけですもんね？箱もフレームもまだキレイやし明日まで時間ください。', customer:'アットライズ　北代様(大阪新規一般　販売ユーザーからの紹介)'},
+      {staff:'石川', text:'あんたらみたいな業販店が抑えてまうからアームロールいつまで経っても来ない。大阪にあるのは極東か。極東はバンパー動くんやな。新明和は新車の設定でも40センチ地上高がないねん。低すぎてぶつかってまう。新明和聞いたら3種類くらいバンパーステーの長さあるらしいで。', customer:'和充商事　車谷会長様（奈良県新規一般）'},
+    ],
+    summary:{units:7, sales_k:70590, gp_k:9111, gp_rate:12.91, per_unit_sales_k:10084, per_unit_gp_k:1302},
+    staff:[
+      {name:'加藤 快都', units:M(2,2,0,0,0,2), sales:M(27000,12259,0,0,0,12259), gp:M(2700,2172,0,0,0,2172)},
+      {name:'村上 浩一', units:M(0,0,0,0,0,0), sales:M(0,0,0,0,0,0), gp:M(0,0,0,0,0,0)},
+      {name:'斎藤 郁也', units:M(8,3,0,0,4,7), sales:M(58000,34036,0,0,62300,96336), gp:M(6800,4222,0,0,4300,8522)},
+      {name:'石川 健造', units:M(5,2,0,0,0,2), sales:M(40000,24294,0,0,0,24294), gp:M(4000,2717,0,0,0,2717)},
+    ],
+    total:{name:'TOTAL', units:M(15,7,0,0,4,11), sales:M(125000,70590,0,0,62300,132890), gp:M(13500,9111,0,0,4300,13411)},
+    workdays:{month_days:22, elapsed_days:17, remaining_days:5, planned_gp_k:10432},
+    sales_rows:[
+      {no:1, model:'TKG-FRR90S2', chassis_no:'7092414', stock_no:'8607', stock_store:'大阪店', rank:'LB', stock_months:0.95, buyer:'長谷川 直樹', cost:1853600, valuation_loss:0, added_value:0, expenses:20300, price:2637496, gross_profit:763596, sales_rep:'加藤 快都', destination:'京都府', campaign_pt:0},
+      {no:2, model:'2DG-FS1AGA', chassis_no:'100088', stock_no:'3744', stock_store:'宮城店', rank:'PB', stock_months:3.96, buyer:'池田 照重', cost:8211910, valuation_loss:0, added_value:1800, expenses:0, price:9621900, gross_profit:1408190, sales_rep:'加藤 快都', destination:'福岡県', campaign_pt:0},
+      {no:3, model:'TKG-XZU650M', chassis_no:'0011423', stock_no:'2425', stock_store:'大阪店', rank:'SB', stock_months:0.57, buyer:'加藤 快都(AA)', cost:3387002, valuation_loss:0, added_value:0, expenses:17000, price:4218984, gross_profit:814982, sales_rep:'石川 健造', destination:'大阪府', campaign_pt:0},
+      {no:4, model:'2PG-FD2ABG', chassis_no:'141813', stock_no:'1284', stock_store:'大阪店', rank:'MB', stock_months:2.67, buyer:'加藤 快都(AA)', cost:8341991, valuation_loss:0, added_value:0, expenses:0, price:9117700, gross_profit:775709, sales_rep:'斎藤 郁也', destination:'大阪府', campaign_pt:0},
+      {no:5, model:'PK-PW37A', chassis_no:'00070', stock_no:'5110', stock_store:'大阪店', rank:'B', stock_months:1.27, buyer:'加藤 快都(AA)', cost:3329111, valuation_loss:0, added_value:0, expenses:60680, price:4365355, gross_profit:975564, sales_rep:'斎藤 郁也', destination:'京都府', campaign_pt:0},
+      {no:6, model:'2DG-FS1AJE', chassis_no:'102286', stock_no:'E822', stock_store:'大阪店', rank:'SB', stock_months:3.09, buyer:'橋爪 裕俊', cost:18026909, valuation_loss:0, added_value:0, expenses:25000, price:20510282, gross_profit:2458373, sales_rep:'斎藤 郁也', destination:'滋賀県', campaign_pt:0},
+      {no:7, model:'2KG-FR1AHC', chassis_no:'112890', stock_no:'7000', stock_store:'大阪店', rank:'MS', stock_months:0.97, buyer:'菅野 秀紀(AA)', cost:18057918, valuation_loss:0, added_value:0, expenses:115000, price:20075141, gross_profit:1902223, sales_rep:'石川 健造', destination:'大阪府', campaign_pt:0},
+    ],
+  });
+  final.id = final.report_date + '_' + final.store; final.updated_at = new Date().toISOString();
+  return [final];
+}
+$('#btnSample').onclick = async () => {
+  const list = await apiList(); sampleReports().forEach(s => { const i = list.findIndex(x => x.id === s.id); if (i >= 0) list[i] = s; else list.push(s); });
+  localStorage.setItem(LS_KEY, JSON.stringify(list)); saveUI({lastStore:'62:大阪-店舗型', dashStore:'62:大阪-店舗型'});
+  toast('サンプル日報（2026/11/24 大阪）を読み込みました'); await reload();
+};
+
+/* ---------- 起動 ---------- */
+if (DEMO){ $('#demoBanner').style.display = 'block'; startNew(); reload(); }
+else ShimaAuth.init({
+  api: GAS_API_URL, system: 'report', mount: $('#saMount'),
+  onReady: async () => { startNew(); await reload(); if (!dirty && !draft.id) startNew(); },   // 読み込み後に前回の日報を引き継ぎ直す
+  onRelogin: () => reload()
+});
 </script>
+<script src="ocr.js"></script>
 </body>
 </html>
